@@ -15,7 +15,7 @@ release.yml
       ├── linux   (ubuntu-latest)   → Fretloom-linux-x64.tar.gz
       ├── macos   (macos-15)        → Fretloom-macos-arm64.zip + Fretloom-macos-x64.zip
       ├── android (ubuntu-latest)   → Fretloom-android.apk
-      └── ios     (macos-15)        → Fretloom-ios-simulator-arm64.zip
+      └── ios     (macos-26)        → Fretloom-ios-simulator-arm64.zip
                                         (+ Fretloom-ios-arm64-unsigned.zip，若可构建)
                   │
                   ▼
@@ -111,7 +111,8 @@ dotnet publish Fretloom.Android -c Release -f net10.0-android \
 
 ### iOS / iPadOS
 
-- 目标 `net10.0-ios`，最低 iOS 13.0，`CFBundleIdentifier=app.fretloom.mobile`，显示名 `Fretloom 弦迹`，支持 iPhone 与 iPad 全方向。
+- 目标 `net10.0-ios26.0`（iOS 26.0 SDK 包），最低 iOS 13.0，`CFBundleIdentifier=app.fretloom.mobile`，显示名 `Fretloom 弦迹`，支持 iPhone 与 iPad 全方向。
+- 发布流程在 **macos-26** runner（Xcode 26）上构建：该 runner 上的默认 .NET SDK 是 11，且 `dotnet workload install ios` 默认会装要求 Xcode 27 的 iOS 27 工作负载。因此 iOS job 会在工作区写入临时 `global.json` 把 SDK 固定到 `10.0.405`，并显式 `-f net10.0-ios26.0` 选择随 .NET 10 工作负载安装的 iOS 26.0 SDK 包（`Microsoft.iOS.Sdk.net10.0_26.0`，推荐 Xcode 26.0）。runner 的默认 Xcode 是 26.6；同主版本、较新的 Xcode 向下兼容，因此构建时传 `-p:ValidateXcodeVersion=false` 跳过「必须精确 26.0」的 E0191 检查。本地若装的是 Xcode 26.0 则无需该参数。
 - 发布流程构建 **模拟器包**：`RuntimeIdentifier=iossimulator-arm64`、`EnableCodeSigning=false`，把 `.app` 打成 `Fretloom-ios-simulator-arm64.zip`。可在 Apple Silicon Mac 上用 Xcode 的 Simulator 安装运行：
 
 ```bash
@@ -133,7 +134,7 @@ security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD"
 mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
 echo "$IOS_PROVISION_BASE64" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/fretloom.mobileprovision
 
-dotnet publish Fretloom.iOS -c Release -f net10.0-ios \
+dotnet publish Fretloom.iOS -c Release -f net10.0-ios26.0 \
   -p:RuntimeIdentifier=ios-arm64 \
   -p:EnableCodeSigning=true \
   -p:CodesignKey="Apple Distribution: YOUR NAME (TEAMID)" \

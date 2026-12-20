@@ -171,9 +171,10 @@ dotnet publish Fretloom.Desktop -c Release -r osx-arm64 --self-contained true -o
 dotnet workload install android
 dotnet publish Fretloom.Android -c Release -f net10.0-android -p:AndroidPackageFormat=apk
 
-# iOS（需要 macOS + Xcode）
+# iOS（需要 macOS + Xcode 26；目标 iOS 26.0 SDK 包）
 dotnet workload install ios
-dotnet build Fretloom.iOS -c Release -f net10.0-ios -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false
+dotnet build Fretloom.iOS -c Release -f net10.0-ios26.0 \
+  -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false
 ```
 
 Avalonia Browser 工程（`Fretloom.Browser`）保留在解决方案中作为实验性 WebAssembly 入口，**不在发布矩阵内**；当前正式跨端交付为桌面三平台 + Android + iOS。
@@ -188,7 +189,7 @@ Fretloom.Core.Tests     xUnit 测试：乐理 / 18 首练习 + 12 句乐句 / �
 Fretloom                共享 Avalonia 12 UI 库（net10.0）：主题、自绘控件、10 个页面
 Fretloom.Desktop        桌面入口（Windows / Linux / macOS）
 Fretloom.Android        Android 入口（net10.0-android）
-Fretloom.iOS            iOS / iPadOS 入口（net10.0-ios）
+Fretloom.iOS            iOS / iPadOS 入口（net10.0-ios26.0）
 Fretloom.Browser        Avalonia Browser 实验入口
 ```
 
