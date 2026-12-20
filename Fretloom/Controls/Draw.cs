@@ -6,7 +6,20 @@ namespace Fretloom.Controls;
 
 public static class Draw
 {
-    public static readonly CultureInfo Culture = CultureInfo.GetCultureInfo("zh-CN");
+    // Linux ships with invariant globalization (no ICU); fall back cleanly there.
+    public static readonly CultureInfo Culture = ResolveCulture();
+
+    private static CultureInfo ResolveCulture()
+    {
+        try
+        {
+            return CultureInfo.GetCultureInfo("zh-CN");
+        }
+        catch (CultureNotFoundException)
+        {
+            return CultureInfo.InvariantCulture;
+        }
+    }
 
     public static FormattedText Text(
         string text,
@@ -28,7 +41,7 @@ public static class Draw
             brush);
         if (maxWidth is { } width) ft.MaxTextWidth = width;
         ft.TextAlignment = alignment;
-        if (lineHeight is { } lh) ft.LineHeight = lh;
+        if (lineHeight is { } lh) ft.LineHeight = AppTheme.FitLineHeight(lh, size);
         return ft;
     }
 

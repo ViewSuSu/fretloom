@@ -5,8 +5,8 @@
 ## 1. 发布流程总览
 
 ```
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
         │
         ▼
 release.yml
@@ -22,7 +22,7 @@ release.yml
 ```
 
 - 每个构建 job 都 `needs: test`；`release` job 等五个平台全部成功后才运行，因此不会出现只发布了一半的版本。
-- 也可以手动触发：Actions → **Release all platforms** → Run workflow，填写 `version`（例如 `v1.0.0`）。手动触发同样会创建 / 更新对应 tag 的 Release（`target_commitish` 为当前提交）。
+- 也可以手动触发：Actions → **Release all platforms** → Run workflow，填写 `version`（例如 `v1.0.1`）。手动触发同样会创建 / 更新对应 tag 的 Release（`target_commitish` 为当前提交）。
 - 每个 job 都上传 workflow artifact；即使只想下载某一平台，也可以在 Actions 运行的 Artifacts 区域单独下载。
 
 ### 本地模拟发布（不经过 GitHub）
@@ -50,15 +50,18 @@ dotnet publish Fretloom.Android -c Release -f net10.0-android -p:AndroidPackageF
 ### Windows x64
 
 - `dotnet publish ... -r win-x64 --self-contained true`，包含 .NET 运行时，无需用户安装 .NET。
+- 已检查发布物中的 `coreclr.dll` / `hostfxr.dll` / `hostpolicy.dll` / `libSkiaSharp.dll` / `NAudio.*` 不引用 `VCRUNTIME*` / `MSVCP*`，因此不依赖 VC++ 可再发行包。
 - NAudio 仅在 `win*` RID 或 Windows 本机构建时引用（`FretloomUseWindowsAudio`）；Linux/macOS 发布物不含 NAudio。
 - 未购买代码签名证书：SmartScreen 可能提示未知发布者。正式分发可购买 EV / OV 证书后用 `signtool` 签名 `Fretloom.Desktop.exe` 及 DLL，再打包。
 - 若未来需要安装包，可在发布流程中用 Inno Setup / MSIX 包装 zip；当前选择便携 zip，避免安装权限与卸载残留。
 
 ### Linux x64
 
-- 自包含发布，`tar.gz` 内含 `Fretloom.Desktop`、运行库与 `Fretloom.desktop` 启动器。
-- 运行依赖常见桌面库：`libx11-6 libice6 libsm6 libfontconfig1 libfreetype6 libxrandr2 libxi6 libxcursor1 libxext6 libgl1 libegl1`（CI 安装用于冒烟构建）。
-- 音频由 `ProcessAudioBackend` 调用系统播放器：优先 `ffplay` / `mpv`，其次 `paplay` / `aplay`（`afplay` 用于 macOS）。可用 `sudo apt install ffmpeg` 或 `pulseaudio-utils` 获得声音；没有播放器时应用仍可用，仅静音（计时与记录不受影响）。
+- 自包含发布，`tar.gz` 内含 `Fretloom.Desktop`、.NET 运行时与 `Fretloom.desktop` 启动器；**用户无需安装 .NET、字体、ffmpeg 或 ICU**。
+- **中文字体内嵌**：`Fretloom.Desktop/Assets/Fonts/` 下的 Noto Sans SC / Noto Serif SC（SIL OFL，共约 46 MB）以 `AvaloniaResource` 编入程序集；`Theme.cs` 在 Linux 上把 `AppTheme.Sans` / `Display` 指向 `avares://` 字体，`Program.cs` 同时设置 `FontManagerOptions` 的默认字体与回退。Linux 上 `FitLineHeight` 会把行高保底到 1.45 em（Noto 的 ascender + descender 约 1.45 em），避免大标题被裁切。Windows / macOS 仍用系统字体与原始行高。
+- **音频内嵌 SDL2**：`Fretloom.Desktop/Native/linux-x64/libSDL2-2.0.so.0`（1.1 MB，由 Ubuntu 20.04 + GCC 9 从 SDL 2.0.10 源码以 `--disable-video ... --enable-alsa-shared --enable-pulseaudio-shared` 构建，只需 glibc 2.29）会被复制到发布目录；`Sdl2AudioBackend` 用 P/Invoke 直接播放合成 PCM。SDL 在运行时动态加载 ALSA / PulseAudio，并带 disk / dummy 驱动；打不开声卡时自动退回 `ProcessAudioBackend`（`afplay` / `ffplay` / `mpv` / `paplay` / `aplay`），仍不行就静音计时。用户不需要安装任何播放器。
+- **不依赖 ICU**：Linux RID 设置 `<InvariantGlobalization>true</InvariantGlobalization>`；`Draw.Culture` 在取不到 `zh-CN` 时回退 `InvariantCulture`。
+- **图形库仍是系统前提**：只依赖桌面发行版自带的 X11/XWayland 与 fontconfig 基础库；发布包不包含 display server。已在一个没有中文字体、没有 ffmpeg/ffplay、没有音频播放器的 Ubuntu 24.04 容器里（Xvfb 无头启动，仅补装图形库与 fontconfig）实测启动并渲染中文，截图见 `docs/shots/linux.png`。
 - 未打包 AppImage / Flatpak / Snap；需要时可在现有二进制外套 AppImage 工具。
 
 ### macOS（arm64 + x64）
@@ -169,9 +172,9 @@ Get-FileHash * -Algorithm SHA256     # Windows PowerShell 手工比对
 
 ## 4. 版本号从哪来
 
-- `release.yml` 的 `VERSION` 环境变量 = tag（`v1.0.0`）或手动输入的版本。
+- `release.yml` 的 `RELEASE_VERSION` 环境变量 = tag（如 `v1.0.1`）或手动输入的版本（注意不要叫 `VERSION`：会与 MSBuild 的 `$(VERSION)` 冲突导致 restore 失败）。
 - macOS `Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion` 取去掉 `v` 的版本号。
-- 桌面/Android/iOS 项目的 `<Version>` 目前固定 `1.0.0`；发新版本时同步修改：
+- 桌面/Android/iOS 项目的 `<Version>` 目前固定 `1.0.1`；发新版本时同步修改：
   - `Fretloom/Fretloom.csproj`、`Fretloom.Desktop/Fretloom.Desktop.csproj` 的 `<Version>`
   - `Fretloom.Android/Fretloom.Android.csproj` 的 `<ApplicationDisplayVersion>` 与 `<ApplicationVersion>`（整数递增）
   - `Fretloom.iOS/Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion`
@@ -196,7 +199,7 @@ Get-FileHash * -Algorithm SHA256     # Windows PowerShell 手工比对
 - [ ] `dotnet test Fretloom.Core.Tests -c Release` 全绿
 - [ ] 版本号已同步（见第 4 节）
 - [ ] `git status` 干净，未提交 `publish/`、`.tmp-*`、`bin/`、`obj/`
-- [ ] 打 tag 并推送：`git tag v1.0.0 && git push origin v1.0.0`
+- [ ] 打 tag 并推送：`git tag v1.0.1 && git push origin v1.0.1`
 - [ ] 观察 Actions：test → 五个平台 → release 全部成功
 - [ ] 打开 Release 页面核对附件与 `SHA256SUMS.txt`；下载 Windows zip 解压试运行
 - [ ] 确认 GitHub Pages 落地页的「最新版本」按钮指向 `/releases/latest`

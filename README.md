@@ -128,21 +128,33 @@ Fretloom 不是一个更大的曲库，也不是又一个「听音打分器」�
 
 | 平台 | 文件 | 说明 |
 | --- | --- | --- |
-| Windows x64 | `Fretloom-windows-x64.zip` | 解压后运行 `Fretloom.Desktop.exe`，自包含，无需安装 .NET。未购买代码签名证书，SmartScreen 可能提示未知发布者 →「更多信息 → 仍要运行」。 |
-| Linux x64 | `Fretloom-linux-x64.tar.gz` | 解压后 `./Fretloom.Desktop`。需要图形桌面与常见 X11/OpenGL 运行库。系统装有 `ffplay`、`mpv`、`paplay` 或 `aplay` 时自动出声；都没有时仍可运行，仅无声。 |
-| macOS Apple Silicon | `Fretloom-macos-arm64.zip` | 解压得到 `Fretloom.app`。构建为 ad-hoc 签名，首次打开若被 Gatekeeper 拦截，请右键 → 打开，或执行 `xattr -dr com.apple.quarantine Fretloom.app`。 |
+| Windows x64 | `Fretloom-windows-x64.zip` | 解压后运行 `Fretloom.Desktop.exe`。已内置 .NET 运行时与音频组件，**无需安装任何依赖**。未购买代码签名证书，SmartScreen 可能提示未知发布者 →「更多信息 → 仍要运行」。 |
+| Linux x64 | `Fretloom-linux-x64.tar.gz` | 解压后 `./Fretloom.Desktop`。已内置 .NET 运行时、中文字体、SDL2 音频库，**不需要安装 .NET、字体、ffmpeg 或 ICU**。只需要桌面发行版自带的 X11/Wayland 图形库与 fontconfig。 |
+| macOS Apple Silicon | `Fretloom-macos-arm64.zip` | 解压得到 `Fretloom.app`，已内置 .NET 运行时，无需另装组件。构建为 ad-hoc 签名，首次打开若被 Gatekeeper 拦截，请右键 → 打开，或执行 `xattr -dr com.apple.quarantine Fretloom.app`。 |
 | macOS Intel | `Fretloom-macos-x64.zip` | 同上。 |
-| Android | `Fretloom-android.apk` | 支持 Android 6.0+（API 23），手机与平板通用；允许「安装未知来源应用」后安装。当前使用调试签名，适合直接安装体验。 |
+| Android | `Fretloom-android.apk` | 支持 Android 6.0+（API 23），手机与平板通用；APK 已自带运行时，允许「安装未知来源应用」后即可安装使用。当前使用调试签名。 |
 | iOS / iPadOS | `Fretloom-ios-simulator-arm64.zip` | Apple Silicon Mac 的 Xcode 模拟器包，用于预览与开发验证。**iOS 真机 / App Store 需要 Apple 开发者证书签名**，见下文。 |
 | 校验 | `SHA256SUMS.txt` | 所有发布文件的 SHA-256。 |
 
 > **关于 iOS 真机**：苹果要求真机安装必须使用 Apple Developer 证书与描述文件签名，这无法由公共仓库代签。发布流程构建的是可在 Xcode 模拟器中运行的 `.app`（iOS 26.0 SDK，arm64）；真机签名步骤见 [docs/release.md](docs/release.md)。
 
+### 自包含：下载即用，不用先装环境
+
+- **桌面三端**都是 `--self-contained true` 的自包含发布：.NET 10 运行时与所有第三方 DLL 都在压缩包里，用户不需要安装 .NET、SDK 或任何 NuGet 包。
+- **Linux 额外内置**：中文字体（Noto Sans SC / Noto Serif SC，SIL OFL）、音频库（自制 SDL2，1.1 MB，运行时动态加载 ALSA / PulseAudio，找不到声卡时自动退回静音计时）、并开启 invariant globalization（不依赖 ICU）。在**没有中文字体、没有 ffmpeg/ffplay、没有音频播放器**的 Ubuntu 24.04 容器里实测可直接启动并正确显示中文（Xvfb 无头验证，仅补装桌面图形库与 fontconfig）。
+- **Windows / macOS**：Windows 用包内的 NAudio 播放；macOS 用系统自带的 `afplay`。两者都无需额外安装。
+- **Android**：APK 内含 .NET 运行时与全部资源，直接侧载；**iOS** 模拟器包含运行时。
+- 需要自备的只有操作系统本身的东西：桌面 Linux 发行版默认的 X11 / Wayland 图形库（含 fontconfig）；iOS 真机 / 商店必需的 Apple 开发者签名。**不需要**安装 .NET、Python、Node、浏览器插件、字体包、ffmpeg、`ffplay`、`mpv`、`paplay`、`aplay` 或 ICU。
+
+![Linux 发布包在无中文字体、无 ffmpeg 的 Ubuntu 24.04 最小环境中的实际截图](docs/shots/linux.png)
+
+<sub>上图：Linux 发布包在没有中文字体、没有 ffmpeg/ffplay、没有音频播放器的 Ubuntu 24.04 容器里（Xvfb 无头启动，仅补装桌面图形库与 fontconfig）直接启动后的真实截图。中文由包内 Noto 字体渲染。</sub>
+
 ---
 
 ## 从源码运行
 
-**环境**：.NET 10 SDK（仓库在 .NET SDK 11.0.100 下开发，目标框架 `net10.0`）。桌面端在 Windows 上使用 NAudio；Linux/macOS 使用系统播放器进程。
+**环境**：.NET 10 SDK（仓库在 .NET SDK 11.0.100 下开发，目标框架 `net10.0`）。桌面端在 Windows 上使用 NAudio；Linux 使用随包发布的 SDL2；macOS 使用系统 `afplay`。
 
 ```bash
 # 桌面端（Windows / Linux / macOS）
@@ -195,7 +207,7 @@ Fretloom.Browser        Avalonia Browser 实验入口
 
 - **Avalonia 12 + C# / .NET 10**，全部 UI 由代码构建，无 XAML 视图层；`Theme.cs` 提供暖纸色（#F3EFE4）、森林绿（#183B2D）、琥珀橙（#E8914A）的编辑式视觉语言。
 - **自绘控件**：指板、六线谱、和弦图、CAGED 形状、进度环、周柱图、图标全部用 Avalonia 绘图 API 实现，不依赖图片素材。
-- **音频**：`GuitarSynth` 是纯 C# 加法合成器（拨弦、泛音、节拍器、Pad 和弦、扫弦/分解、练习片段、预备拍），输出 16-bit 单声道 WAV；Windows 用 NAudio `WaveOutEvent`，Linux/macOS 用系统播放器进程，浏览器/无设备时静默回退，练习计时与记录照常工作。
+- **音频**：`GuitarSynth` 是纯 C# 加法合成器（拨弦、泛音、节拍器、Pad 和弦、扫弦/分解、练习片段、预备拍），输出 16-bit 单声道 WAV；Windows 用 NAudio `WaveOutEvent`，Linux 用随包 SDL2（运行时动态加载 ALSA / PulseAudio），macOS 用系统 `afplay`，浏览器/无设备时静默回退，练习计时与记录照常工作。
 - **本地优先**：`AppStore` 把状态写入 JSON（Windows `%LOCALAPPDATA%\Fretloom\state.json`，Linux `~/.local/share/Fretloom/state.json` 或 `$XDG_DATA_HOME`，macOS `~/Library/Application Support/Fretloom/state.json`；可用环境变量 `FRETLOOM_STATE_PATH` 覆盖）。所有写入在异常时静默降级，损坏的存档自动回退默认值。
 - **响应式**：≥1120 px 显示侧边栏；更窄时切换为顶栏 + 底部 5 Tab；页面内部用 `AdaptiveGrid` / `SplitLayout` / `FlowPanel` 与按宽度调整的字号布局，最小支持 380 px。
 
@@ -236,8 +248,8 @@ UI 层另用真实窗口截图与点击脚本（`scripts/capture_window.py`、`s
 发布新版本只需要：
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
 或在 Actions 页面手动运行 **Release all platforms** 并填写版本号。所有产物先作为 workflow artifacts 上传，再由 `release` job 汇总创建 Release；任一平台失败时不会产生残缺的 Release。签名、证书与商店上架说明见 [docs/release.md](docs/release.md)。
@@ -269,7 +281,8 @@ git push origin v1.0.0
 
 - **不做实时音高识别**：当前反馈来自客观题、跟练状态与自我记录，不判断你实际弹得准不准。
 - **iOS 发布为模拟器包**：公共仓库没有 Apple 签名证书；真机安装与上架 App Store 需自备证书与描述文件。
-- **macOS 为 ad-hoc 签名**：公开分发前建议 Developer ID 签名并 notarize；Linux 音频依赖系统播放器。
+- **macOS 为 ad-hoc 签名**：公开分发前建议 Developer ID 签名并 notarize。
+- **Linux 需要桌面图形库**：下载包已自带 .NET 运行时、中文字体与 SDL2 音频库；但 X11/Wayland 图形库与 fontconfig 由桌面发行版提供（不打包 display server）。极简的服务器/容器环境需要自行提供这些桌面基础库。
 - **浏览器版为实验性**：Browser 工程可编译，但未纳入发布矩阵。
 - **路线图**：录音回听与自评清单 → 单音麦克风校验 → 弱项驱动的个性化日课 → 更多练习曲与开放调弦 → 社区分享练习计划。
 

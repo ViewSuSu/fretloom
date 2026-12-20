@@ -334,7 +334,7 @@
             <div>
               <p class="eyebrow"><span class="dash"></span>下载 Fretloom 弦迹</p>
               <h2>五个平台，<em>一次发布</em>。</h2>
-              <p class="section-lead">每次打 tag，GitHub Actions 会同时构建 Windows、Linux、macOS、Android 与 iOS 的产物，汇总到同一个 Release，并附上 SHA-256 校验。</p>
+              <p class="section-lead">每次打 tag，GitHub Actions 会同时构建 Windows、Linux、macOS、Android 与 iOS 的产物，汇总到同一个 Release，并附上 SHA-256 校验。所有桌面与移动包都<b>自包含</b>运行时、字体与音频组件：下载解压即用，不需要先安装 .NET、ffmpeg 或任何依赖。</p>
             </div>
             <a class="btn btn-amber" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">前往最新 Release <span aria-hidden="true">→</span></a>
           </div>
@@ -343,14 +343,14 @@
               <span class="os-tag">Windows x64</span>
               <h3>Windows 桌面端</h3>
               <code>Fretloom-windows-x64.zip</code>
-              <p>解压后运行 <code>Fretloom.Desktop.exe</code>，自包含，无需安装 .NET。首次运行 SmartScreen 提示时选「更多信息 → 仍要运行」。</p>
+              <p>解压后运行 <code>Fretloom.Desktop.exe</code>。已内置 .NET 运行时与音频组件，无需安装任何依赖。首次运行 SmartScreen 提示时选「更多信息 → 仍要运行」。</p>
               <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
             </a>
             <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
               <span class="os-tag">Linux x64</span>
               <h3>Linux 桌面端</h3>
               <code>Fretloom-linux-x64.tar.gz</code>
-              <p>解压后运行 <code>./Fretloom.Desktop</code>。装有 ffplay、mpv、paplay 或 aplay 时自动出声；没有也能运行。</p>
+              <p>解压后运行 <code>./Fretloom.Desktop</code>。已内置 .NET 运行时、中文字体与 SDL2 音频库，不需要安装 ffmpeg、字体或 ICU；只需要桌面自带的图形库与 fontconfig。</p>
               <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
             </a>
             <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
@@ -358,14 +358,14 @@
               <h3>macOS 桌面端</h3>
               <code>Fretloom-macos-arm64.zip</code>
               <code>Fretloom-macos-x64.zip</code>
-              <p>解压得到 <code>Fretloom.app</code>。当前为 ad-hoc 签名，首次打开如被拦截请右键 → 打开。</p>
+              <p>解压得到 <code>Fretloom.app</code>，已内置 .NET 运行时。当前为 ad-hoc 签名，首次打开如被拦截请右键 → 打开。</p>
               <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
             </a>
             <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
               <span class="os-tag">Android 6.0+</span>
               <h3>Android APK</h3>
               <code>Fretloom-android.apk</code>
-              <p>手机与平板通用，允许「安装未知来源应用」后安装。当前为调试签名，适合直接安装体验。</p>
+              <p>手机与平板通用。APK 已自带运行时，允许「安装未知来源应用」后即可安装使用。当前为调试签名。</p>
               <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
             </a>
             <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
@@ -383,7 +383,7 @@
               <span class="download-link">查看 Release <span aria-hidden="true">→</span></span>
             </a>
           </div>
-          <p class="download-footnote">需要自己构建或签名？阅读 <a href="https://github.com/ViewSuSu/fretloom/blob/main/docs/release.md" target="_blank" rel="noopener">docs/release.md</a>。本页面由 GitHub Actions 自动部署。</p>
+          <p class="download-footnote">下载解压即用：桌面三端是 <code>--self-contained</code> 发布，Linux 还内嵌了中文字体与 SDL2；Android APK 与 iOS 模拟器包也自带运行时。需要自己构建或签名？阅读 <a href="https://github.com/ViewSuSu/fretloom/blob/main/docs/release.md" target="_blank" rel="noopener">docs/release.md</a>。本页面由 GitHub Actions 自动部署。</p>
         </div>
       </div>
     </section>

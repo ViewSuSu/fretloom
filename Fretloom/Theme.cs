@@ -108,9 +108,32 @@ public static class Palette
 
 public static class AppTheme
 {
-    public static readonly FontFamily Sans = new("Segoe UI, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif");
-    public static readonly FontFamily Display = new("Georgia, SimSun, Noto Serif CJK SC, serif");
+    // Linux builds embed Noto Sans SC / Noto Serif SC (subset, SIL OFL) so Chinese
+    // text renders on any desktop without system CJK fonts; Windows and macOS keep
+    // their platform fonts.
+    private static readonly FontFamily EmbeddedSans = new("avares://Fretloom.Desktop/Assets/Fonts#Noto Sans SC");
+    private static readonly FontFamily EmbeddedSerif = new("avares://Fretloom.Desktop/Assets/Fonts#Noto Serif SC");
+    public static readonly FontFamily Sans = OperatingSystem.IsLinux()
+        ? EmbeddedSans
+        : new("Segoe UI, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif");
+    public static readonly FontFamily Display = OperatingSystem.IsLinux()
+        ? EmbeddedSerif
+        : new("Georgia, SimSun, Noto Serif CJK SC, serif");
     public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, monospace");
+
+    /// <summary>
+    /// Georgia / Segoe UI fit comfortably in 1.08–1.2 em line boxes, while Noto SC's
+    /// ascender + descender need about 1.45 em. On Linux (embedded Noto) tight line
+    /// heights are widened so Chinese glyphs are never clipped; Windows/macOS keep
+    /// the original editorial spacing.
+    /// </summary>
+    public static double FitLineHeight(double lineHeight, double fontSize)
+    {
+        var ratio = lineHeight <= 3 ? lineHeight : lineHeight / fontSize;
+        // Noto's ascender + descender is about 1.45 em.
+        if (OperatingSystem.IsLinux() && ratio < 1.45) ratio = 1.45;
+        return ratio * fontSize;
+    }
 }
 
 public static class Ui
@@ -146,7 +169,7 @@ public static class Ui
         };
         // Most call sites pass a relative line-height multiplier (1.5, 1.75...); a few
         // custom-drawn layouts pass an absolute pixel value. Support both.
-        if (lineHeight is { } lh) block.LineHeight = lh <= 3 ? lh * size : lh;
+        if (lineHeight is { } lh) block.LineHeight = AppTheme.FitLineHeight(lh, size);
         if (maxWidth is { } mw)
         {
             block.MaxWidth = mw;

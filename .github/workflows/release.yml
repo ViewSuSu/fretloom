@@ -9,7 +9,7 @@ on:
       version:
         description: 'Release tag, e.g. v1.0.0'
         required: true
-        default: 'v1.0.0'
+        default: 'v1.0.1'
 
 permissions:
   contents: write
@@ -54,6 +54,7 @@ jobs:
         run: |
           @"
           Fretloom 弦迹 $env:RELEASE_VERSION — Windows x64
+          本包已内置 .NET 运行时与音频组件，无需安装 .NET 或其它依赖。
           1. 解压整个文件夹，不要只复制 exe。
           2. 双击 Fretloom.Desktop.exe 启动。首次启动可能需要几秒。
           3. 数据保存在 %LOCALAPPDATA%\Fretloom\state.json；可在「学习档案」导出备份。
@@ -76,10 +77,6 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Install Linux desktop dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libx11-6 libice6 libsm6 libfontconfig1 libfreetype6 libxrandr2 libxi6 libxcursor1 libxext6 libgl1 libegl1
       - name: Publish Linux desktop
         run: >
           dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r linux-x64
@@ -88,11 +85,13 @@ jobs:
         run: |
           chmod +x publish/linux-x64/Fretloom.Desktop
           cat > publish/linux-x64/README.txt <<'EOF'
-          Fretloom 弦迹 — Linux x64
+          Fretloom 弦迹 — Linux x64（自包含，下载即用）
           1. 解压后进入目录，运行 ./Fretloom.Desktop
-          2. 需要图形桌面（X11/Wayland）与 libX11/libGL 等常见运行库。
-          3. 若系统有 ffplay、mpv、paplay 或 aplay，会自动用于播放合成音色；没有也能运行，仅无声。
+          2. 已内置 .NET 运行时、中文字体（Noto Sans/Serif SC）与 SDL2 音频库：
+             不需要安装 .NET、字体、ffmpeg、ffplay、mpv、paplay、aplay 或 ICU。
+          3. 只需要桌面发行版自带的 X11/Wayland 图形库与 fontconfig。
           4. 数据保存在 ~/.local/share/Fretloom/state.json（或 $XDG_DATA_HOME）。
+          5. licenses/ 下是 Noto 字体（SIL OFL）与 SDL2（zlib）的许可文本。
           EOF
           cat > publish/linux-x64/Fretloom.desktop <<'EOF'
           [Desktop Entry]
@@ -104,6 +103,24 @@ jobs:
           Categories=Education;Music;
           EOF
           tar -C publish/linux-x64 -czf Fretloom-linux-x64.tar.gz .
+      - name: Headless smoke test (bundled fonts + bundled SDL2 audio)
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb
+          (Xvfb :99 -screen 0 1440x1000x24 >/tmp/xvfb.log 2>&1 &)
+          sleep 2
+          set +e
+          (cd publish/linux-x64 && DISPLAY=:99 SDL_AUDIODRIVER=dummy timeout 20 ./Fretloom.Desktop --route=/ > /tmp/app.log 2>&1)
+          code=$?
+          set -e
+          cat /tmp/app.log
+          if [ "$code" != "124" ]; then
+            echo "Linux bundle exited early with code $code"
+            exit 1
+          fi
+          if grep -q "Unhandled exception" /tmp/app.log; then exit 1; fi
+          echo "OK: Linux bundle stayed alive for 20s with its bundled fonts and SDL2."
       - uses: actions/upload-artifact@v4
         with:
           name: Fretloom-linux-x64
@@ -281,9 +298,20 @@ jobs:
           cat > release-body.md <<EOF
           # Fretloom 弦迹 ${RELEASE_VERSION}
 
+          **自包含打包版：下载解压即用，不需要安装 .NET、字体、音频播放器、ffmpeg、ICU 或其它运行依赖。**
+
           面向有基础指弹爱好者的跨端吉他进阶练习室：**0–15 品指板地图、寻音挑战、CAGED 五型记忆与例练、18 首原创练习（3 首全指板音阶 + 6 个 CAGED 例练）、12 句分风格乐句、转调练习、跟练播放器、节拍器、耳力训练、21 个和弦、进阶路径、学习档案**。全部数据保存在本机，离线可用。
 
-          ## 本版亮点
+          ## 本版：自包含打包
+
+          - **Windows x64**：zip 内已含 .NET 10 运行时与 NAudio，解压运行 \`Fretloom.Desktop.exe\`；不依赖 VC++ 可再发行包。
+          - **Linux x64**：tar.gz 内已含 .NET 10 运行时、中文字体（Noto Sans SC / Noto Serif SC，SIL OFL，约 46 MB）与 SDL2 2.0.10 音频库（1.1 MB，运行时动态加载 ALSA / PulseAudio）。**不需要安装 .NET、字体、ICU、ffmpeg、ffplay、mpv、paplay 或 aplay**；打不开声卡时自动静音计时。只需要桌面发行版自带的 X11/Wayland 图形库与 fontconfig。已在一个没有中文字体、没有 ffmpeg、没有播放器的 Ubuntu 24.04 最小环境（Xvfb）里实测启动并正确渲染中文。
+          - **macOS arm64 / x64**：\`Fretloom.app\` 内已含 .NET 10 运行时，音频用系统自带 \`afplay\`；仍为 ad-hoc 签名。
+          - **Android / iOS**：APK 与 iOS 模拟器 \`.app\` 已自带 .NET 运行时与全部资源。
+          - **修复**：Linux 上内嵌 Noto 字体行高偏紧导致的大标题裁切。
+          - **CI**：Linux 发布任务增加无头冒烟（Xvfb 中运行 20 秒），确保每次发布的自包含包真的能启动。
+
+          ## 功能亮点（与 v1.0.0 相同）
 
           - **指板记忆 · CAGED**：五型地图覆盖 0–15 品，C → A → G → E → D 逐一认识；「认形状 / 记位置」两种自测；五个单型琶音例练 + 首尾相连的《五型贯通》。
           - **全指板音阶**：长阶（C 大调）、山脊（G 大调）、潮汐（A 小调五声），三音一弦从空弦 / 低把位一路延展到 15 品再折返，不局限在任何单一指型。
@@ -296,11 +324,11 @@ jobs:
 
           | 平台 | 文件 | 说明 |
           | --- | --- | --- |
-          | Windows x64 | \`Fretloom-windows-x64.zip\` | 解压后运行 \`Fretloom.Desktop.exe\`（自包含，无需安装 .NET） |
-          | Linux x64 | \`Fretloom-linux-x64.tar.gz\` | 解压后运行 \`./Fretloom.Desktop\`；有 ffplay/mpv/paplay/aplay 时自动出声 |
-          | macOS Apple Silicon | \`Fretloom-macos-arm64.zip\` | 解压得到 \`Fretloom.app\`；首次打开如被 Gatekeeper 拦截，右键 → 打开，或 \`xattr -dr com.apple.quarantine Fretloom.app\` |
+          | Windows x64 | \`Fretloom-windows-x64.zip\` | 解压后运行 \`Fretloom.Desktop.exe\`（自包含，无需安装 .NET 或任何依赖） |
+          | Linux x64 | \`Fretloom-linux-x64.tar.gz\` | 解压后运行 \`./Fretloom.Desktop\`（已内置运行时、中文字体与 SDL2 音频，无需安装任何依赖；只需系统自带的桌面图形库与 fontconfig） |
+          | macOS Apple Silicon | \`Fretloom-macos-arm64.zip\` | 解压得到 \`Fretloom.app\`（已内置 .NET 运行时）；首次打开如被 Gatekeeper 拦截，右键 → 打开，或 \`xattr -dr com.apple.quarantine Fretloom.app\` |
           | macOS Intel | \`Fretloom-macos-x64.zip\` | 同上 |
-          | Android | \`Fretloom-android.apk\` | 允许「安装未知来源应用」后安装；手机与平板均适用 |
+          | Android | \`Fretloom-android.apk\` | 已自带运行时；允许「安装未知来源应用」后安装，手机与平板均适用 |
           | iOS / iPadOS | \`Fretloom-ios-simulator-arm64.zip\` | Xcode 模拟器版本（arm64，iOS 26.0 SDK 构建），用于验证与开发预览；真机 / App Store 需要 Apple 开发者证书签名 |
 
           > **iOS 真机说明**：苹果要求真机 / App Store 构建使用 Apple Developer 证书签名。仓库无法替你的开发者账号签名，因此自动发布提供的是可在 Xcode 模拟器中运行的 app；真机签名步骤见 README 与 docs/release.md。
@@ -308,6 +336,7 @@ jobs:
           ## 安装提示
 
           - Windows SmartScreen 可能提示未知发布者（未购买代码签名证书），选择「更多信息 → 仍要运行」。
+          - Linux 包不包含 display server；在带图形桌面的发行版上直接可用。任意发行版若缺少 fontconfig，请安装 \`fontconfig\` 一个系统包。
           - macOS 构建为 ad-hoc 签名；公开分发前建议使用 Developer ID 签名并 notarize。
           - Android 构建使用调试签名，适合直接安装体验；上架商店请配置自己的 keystore。
           - 练习记录默认保存在本机；换机前可在「学习档案 → 导出 JSON 备份」迁移。

@@ -21,7 +21,7 @@ Fretloom.slnx
 │   ├── Controls/           自绘控件
 │   ├── Services/           AppServices、PracticePlayback
 │   └── Views/              MainView、PageFactory 与 Pages/
-├── Fretloom.Desktop/       桌面入口 + 音频后端（Windows: NAudio；Linux/macOS: 系统播放器）
+├── Fretloom.Desktop/       桌面入口 + 音频后端（Windows: NAudio；Linux: 随包 SDL2；macOS: afplay）+ Linux 内嵌字体
 ├── Fretloom.Android/       Android 入口
 ├── Fretloom.iOS/           iOS / iPadOS 入口
 ├── Fretloom.Browser/       实验性 Browser 入口（不参与发布）
@@ -52,7 +52,7 @@ Fretloom.slnx
 | Amber / AmberDeep | `#E8914A` / `#C56D2F` | 主行动、强调 |
 | Sage / Clay / Gold | 柔和辅助色 | 分类、状态、插画 |
 
-字体：`AppTheme.Display` 用 Georgia / 宋体衬线做大标题，`Sans` 用系统无衬线正文，`Mono` 用于数字与标签。
+字体：Windows / macOS 上 `AppTheme.Display` 用 Georgia / 宋体衬线做大标题，`Sans` 用系统无衬线正文，`Mono` 用于数字与标签。Linux 构建把 Noto Serif SC / Noto Sans SC（OFL）作为 `AvaloniaResource` 内嵌到 `Fretloom.Desktop`，通过 `avares://Fretloom.Desktop/Assets/Fonts#…` 引用，不依赖系统 CJK 字体；`AppTheme.FitLineHeight` 会在 Linux 上放宽偏紧的行高，避免 Noto 字形的升降部被裁切。
 
 ### 2.2 壳层与路由
 
@@ -114,9 +114,10 @@ Fretloom.slnx
 - `AudioClip` 自带 `Wav` 与 `DurationSeconds`。
 - `IAudioBackend.PlayAsync(clip, loop, volume, ct)` / `Stop()`；`AudioBackendRegistry.Current` 由平台入口在启动时注册。
   - Windows：`DesktopAudioBackend` 使用 NAudio `WaveOutEvent`，从内存 WAV 播放；无设备时静默等待时长。
-  - Linux / macOS：`ProcessAudioBackend` 写临时 WAV，依次寻找 `afplay`、`ffplay`、`mpv`、`paplay`、`aplay`；循环由进程重复启动实现；找不到播放器时静默等待时长。
+  - Linux：`Sdl2AudioBackend` 用 P/Invoke 调随包发布的 `libSDL2-2.0.so.0`（`SDL_OpenAudioDevice` + `SDL_QueueAudio`，16-bit 单声道 44.1 kHz），按当前音量缩放 PCM；循环通过持续补队列实现。SDL 运行时会动态加载 ALSA / PulseAudio（自带 disk / dummy 驱动）；`SDL_Init` 或打开设备失败时退回 `ProcessAudioBackend`，再失败则静音计时。
+  - macOS：`ProcessAudioBackend` 写临时 WAV，用系统自带的 `afplay` 播放；找不到播放器时静默等待时长。
   - 浏览器 / 测试：`NullAudioBackend`。
-- 平台音频代码通过 csproj 条件编译隔离：`FretloomUseWindowsAudio` 为 true 时定义 `WINDOWS_AUDIO` 并引用 NAudio；否则排除 `DesktopAudioBackend.cs`、编译 `ProcessAudioBackend.cs`。Linux/macOS 发布物中不包含 NAudio。
+- 平台音频代码通过 csproj 条件编译隔离：`FretloomUseWindowsAudio` 为 true 时定义 `WINDOWS_AUDIO` 并引用 NAudio、排除 `ProcessAudioBackend.cs` 与 `Sdl2AudioBackend.cs`；`FretloomLinuxDesktop` 为 true（RID 以 `linux` 开头）时把 `Native/linux-x64/libSDL2-2.0.so.0` 复制到输出、把内嵌字体作为 `AvaloniaResource`，并开启 `InvariantGlobalization`。Linux / macOS 发布物中不包含 NAudio。
 - `PracticePlayback`：`Stopwatch` + `DispatcherTimer` 驱动 UI；按小节/拍生成并播放片段；`guide`（示范）/`follow`（跟弹）两种模式；预备拍、节拍器、伴奏开关；速度 50%–100% 与 ±BPM；循环片段；暂停/恢复/停止；完成时调用 `RecordExercise`。速度或循环设置在播放中变化会从当前拍重新开始。
 - `EarPage`、`RhythmPage`、`ChordsPage` 直接调用 `Synth.RenderSequence` / `RenderMetronomeBar` / `RenderChord`，经 `AppServices.PlayClip` 播放。
 

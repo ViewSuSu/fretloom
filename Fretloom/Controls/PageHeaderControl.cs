@@ -49,7 +49,7 @@ public sealed class PageHeaderControl : UserControl
         var stacked = width < 860;
         var titleSize = width < 430 ? 33 : width < 600 ? 35 : width < 900 ? 38 : 44;
         _titleBlock.FontSize = titleSize;
-        _titleBlock.LineHeight = titleSize * 1.1;
+        _titleBlock.LineHeight = AppTheme.FitLineHeight(titleSize * 1.1, titleSize);
         _titleBlock.HorizontalAlignment = HorizontalAlignment.Left;
         _titleBlock.MaxWidth = stacked || _actions.Children.Count == 0
             ? Math.Max(240, width - 2)

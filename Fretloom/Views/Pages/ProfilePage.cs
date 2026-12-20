@@ -24,7 +24,7 @@ namespace Fretloom.Views.Pages;
 public sealed class ProfilePage : UserControl
 {
     private const string RepoUrl = "https://github.com/ViewSuSu/fretloom";
-    private const string AppVersion = "1.0.0";
+    private const string AppVersion = "1.0.1";
     private static readonly int[] GoalOptions = [5, 10, 15, 20, 30, 45, 60];
 
     private readonly AppServices _services;
