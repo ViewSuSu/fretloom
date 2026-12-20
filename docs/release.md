@@ -38,7 +38,18 @@ v1.0.1 之前，发布矩阵里唯一的长尾是 iOS 的 **IL stripping（ILLin
 - **CI 自动取消过期运行**：`ci.yml` 与 `pages.yml` 用 `concurrency` + `cancel-in-progress: true`，连续 push 时旧运行自动让路；release 用 `cancel-in-progress: false`，避免把正在发布的版本打断。
 - **去掉重复构建**：CI 里的 Linux 桌面冒烟 job 与 release 里的 Linux / iOS job 已删除，CI 只保留核心测试与 Android 冒烟。
 
-参考耗时（GitHub 托管 runner，2026-12）：`test` 约 0.5 分钟、Windows 约 1.1 分钟、macOS 每个架构约 0.7–0.9 分钟、Android 约 2.4 分钟、`release` 约 1 分钟。总墙钟时间 ≈ 最慢的平台（Android）+ release，约 **3–4 分钟**。
+实测耗时（run `50638397641`，v1.0.1 的 3 平台发布，2026-12-20，GitHub 托管 runner）：**总时长 3 分 18 秒**。
+
+| job | 开始 → 结束（UTC） | 用时 |
+| --- | --- | --- |
+| Core tests | 14:36:49 → 14:37:12 | 23 s |
+| Windows x64 | 14:36:45 → 14:37:48 | 63 s |
+| macOS arm64 | 14:36:46 → 14:37:29 | 43 s |
+| macOS x64 | 14:36:45 → 14:37:26 | 41 s |
+| Android APK | 14:36:51 → 14:39:40 | 2 min 49 s |
+| Publish GitHub Release | 14:39:46 → 14:40:01 | 15 s |
+
+5 个 test / 构建 job 都在 14:36:45–51 之间启动（串行等待为 0），`release` 在最后一个平台（Android）结束后才开始。总墙钟时间 ≈ 最慢的平台（Android）+ release。
 
 ### 本地模拟发布（不经过 GitHub）
 

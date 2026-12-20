@@ -237,7 +237,7 @@ git tag v1.0.1
 git push origin v1.0.1
 ```
 
-或在 Actions 页面手动运行 **Release all platforms** 并填写版本号。所有产物先作为 workflow artifacts 上传，再由 `release` job 汇总创建 Release；`release` 同时 `needs` 测试与三个平台，任一失败都不会产生残缺的 Release。**流水线并发与提速**：平台构建不再等待 `test`，macOS 双架构拆成 matrix 并行，上传已压缩产物时不二次压缩（`compression-level: 0`），每个 job 都有 `timeout-minutes`；原来唯一的 8 分钟长尾（iOS）随 iOS 版本一起移除，现在整个 Release 约 3 分钟。签名、证书与商店上架说明见 [docs/release.md](docs/release.md)。
+或在 Actions 页面手动运行 **Release all platforms** 并填写版本号。所有产物先作为 workflow artifacts 上传，再由 `release` job 汇总创建 Release；`release` 同时 `needs` 测试与三个平台，任一失败都不会产生残缺的 Release。**流水线并发与提速**：平台构建不再等待 `test`，macOS 双架构拆成 matrix 并行，上传已压缩产物时不二次压缩（`compression-level: 0`），每个 job 都有 `timeout-minutes`；原来唯一的 8 分钟长尾（iOS）随 iOS 版本一起移除，现在整个 Release 约 3 分 20 秒（v1.0.1 实测 3 分 18 秒）。签名、证书与商店上架说明见 [docs/release.md](docs/release.md)。
 
 ---
 
