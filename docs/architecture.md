@@ -87,7 +87,7 @@ Fretloom.slnx
 | `/atlas` | `AtlasPage` | 音阶/根音/调弦探索、听音阶、寻音挑战；`RecordAtlasRound` |
 | `/library` | `LibraryPage` | 18 首练习筛选/搜索、已练与最佳 BPM |\n| `/caged` | `CagedPage` + `CagedMapControl` | CAGED 五型地图、单型例练、认形状/记位置自测；`RecordCagedRound` |\n| `/licks` | `LicksPage` | 12 句分风格乐句（6 种风格），示听/跟练/转调入口；`LickLibrary` |\n| `/transpose` | `TransposePage` | 转调 5 题、原调/转调 TAB 对照与听辨；`RecordTransposeRound` |
 | `/practice/{id}` | `PracticePage` + `PracticePlayback` | 18 首练习 + 12 句乐句的六线谱、跟练、变速循环、结果；`RecordExercise` |
-| `/toolbox` | `ToolboxPage` | 三工具入口与三套组合练习 |
+| `/toolbox` | `ToolboxPage` | 六张工具入口卡：节奏、耳力、CAGED、乐句、转调、和弦 |
 | `/rhythm` | `RhythmPage` | 节拍器；`RecordRhythm` |
 | `/ear` | `EarPage` | 三种听辨模式；`RecordEarRound` |
 | `/chords` | `ChordsPage` | 21 个和弦、逐弦指法、试听；CAGED 入口指向 `/caged` |
