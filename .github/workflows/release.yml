@@ -219,6 +219,20 @@ jobs:
         run: |
           xcodebuild -version
           dotnet --version
+      # The runner's default SDK is newer than net10.0 and pulls an iOS workload
+      # that wants Xcode 27. Pin the job to the .NET 10 SDK so the iOS 26 workload
+      # matches this runner's Xcode 26.
+      - name: Pin .NET 10 SDK for iOS
+        run: |
+          cat > global.json <<'EOF'
+          {
+            "sdk": {
+              "version": "10.0.405",
+              "rollForward": "latestFeature"
+            }
+          }
+          EOF
+          dotnet --version
       - name: Install iOS workload
         run: dotnet workload install ios || sudo env "PATH=$PATH" dotnet workload install ios
       - name: Build simulator app
