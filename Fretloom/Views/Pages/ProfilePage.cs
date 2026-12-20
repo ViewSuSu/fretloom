@@ -757,8 +757,8 @@ public sealed class ProfilePage : UserControl
     {
         var platformBadges = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
         platformBadges.Children.Add(Ui.Badge("Windows", "onDark"));
+        platformBadges.Children.Add(Ui.Badge("macOS", "onDark"));
         platformBadges.Children.Add(Ui.Badge("Android", "onDark"));
-        platformBadges.Children.Add(Ui.Badge("iOS", "onDark"));
         platformBadges.Children.Add(Ui.Badge("Browser", "onDark"));
 
         var github = Ui.Btn("打开 GitHub 仓库", "amber", "arrow-right", () => _ = OpenRepoAsync(), small: true, block: true, automationId: "profile-github");
@@ -772,8 +772,8 @@ public sealed class ProfilePage : UserControl
             Child = Ui.VStack(11,
                 Ui.Eyebrow("关于 Fretloom · ABOUT", Palette.Gold),
                 Ui.Display("把琴放在手边，把练习带在身上。", 19.5, Palette.Cream),
-                Ui.T("Avalonia 原生跨端 · Windows / Android / iOS / Browser", 11.5, Palette.Cream, FontWeight.SemiBold, lineHeight: 1.65),
-                Ui.T("桌面端是 Windows 可执行文件；手机端可直接安装 APK。同一套练习内容与本地数据格式，换设备时用 JSON 备份迁移。", 10.5, Palette.OnDarkMuted, lineHeight: 1.75),
+                Ui.T("Avalonia 原生跨端 · Windows / macOS / Android / Browser", 11.5, Palette.Cream, FontWeight.SemiBold, lineHeight: 1.65),
+                Ui.T("桌面端是 Windows / macOS 应用；手机端可直接安装 APK。同一套练习内容与本地数据格式，换设备时用 JSON 备份迁移。", 10.5, Palette.OnDarkMuted, lineHeight: 1.75),
                 platformBadges,
                 new Border { Height = 1, Background = Palette.Brush("#2EF7F2E7"), Margin = new Thickness(0, 3, 0, 3) },
                 Ui.T($"版本 {AppVersion} · 本地优先，离线可用", 10, Palette.OnDarkMuted, wrap: true),

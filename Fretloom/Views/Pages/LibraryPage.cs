@@ -155,11 +155,11 @@ public sealed class LibraryPage : UserControl
         if (_titleLine1 is not null && Math.Abs(_titleLine1.FontSize - titleSize) > 0.01)
         {
             _titleLine1.FontSize = titleSize;
-            _titleLine1.LineHeight = AppTheme.FitLineHeight(titleSize * 1.1, titleSize);
+            _titleLine1.LineHeight = titleSize * 1.1;
             if (_titleLine2 is not null)
             {
                 _titleLine2.FontSize = titleSize;
-                _titleLine2.LineHeight = AppTheme.FitLineHeight(titleSize * 1.16, titleSize);
+                _titleLine2.LineHeight = titleSize * 1.16;
             }
         }
 

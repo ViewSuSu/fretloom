@@ -1,6 +1,6 @@
 namespace Fretloom.Core.Audio;
 
-/// <summary>Platform playback adapter. Implementations live in the Desktop, Android, iOS and Browser heads.</summary>
+/// <summary>Platform playback adapter. Implementations live in the Desktop, Android and Browser heads.</summary>
 public interface IAudioBackend
 {
     /// <summary>Play a clip. Resolves when playback ends, is stopped, or the token is cancelled.</summary>

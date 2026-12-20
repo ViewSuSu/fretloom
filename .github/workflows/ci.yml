@@ -37,37 +37,6 @@ jobs:
       - name: Test music theory, exercises, chords and plan
         run: dotnet test Fretloom.Core.Tests/Fretloom.Core.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
 
-  desktop-linux:
-    name: Desktop smoke build · Linux
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Publish Linux desktop (smoke)
-        run: dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:DebugType=none -o publish/linux-x64
-      - name: Headless smoke test (bundled fonts + bundled SDL2 audio)
-        run: |
-          set -euo pipefail
-          chmod +x publish/linux-x64/Fretloom.Desktop
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb
-          (Xvfb :99 -screen 0 1440x1000x24 >/tmp/xvfb.log 2>&1 &)
-          sleep 2
-          set +e
-          (cd publish/linux-x64 && DISPLAY=:99 SDL_AUDIODRIVER=dummy timeout 20 ./Fretloom.Desktop --route=/ > /tmp/app.log 2>&1)
-          code=$?
-          set -e
-          cat /tmp/app.log
-          if [ "$code" != "124" ]; then
-            echo "Linux bundle exited early with code $code"
-            exit 1
-          fi
-          if grep -q "Unhandled exception" /tmp/app.log; then exit 1; fi
-          echo "OK: Linux bundle stayed alive for 20s with its bundled fonts and SDL2."
-
   android:
     name: Android debug APK smoke build
     runs-on: ubuntu-latest

@@ -11,9 +11,9 @@
 ## 开发环境
 
 - .NET 10 SDK（开发环境为 11.0.100，目标框架 net10.0）
-- 桌面运行：Windows / Linux / macOS 任一
-- 移动构建（可选）：`dotnet workload install android ios`
-- Android 构建需要 JDK 21 与 Android SDK；iOS 构建需要 macOS + Xcode
+- 桌面运行：Windows / macOS 任一（发布目标为 `win-x64`、`osx-arm64`、`osx-x64`）
+- 移动构建（可选）：`dotnet workload install android`
+- Android 构建需要 JDK 21 与 Android SDK
 
 ```bash
 dotnet build Fretloom/Fretloom.csproj
@@ -22,7 +22,7 @@ dotnet test Fretloom.Core.Tests -c Release
 dotnet run --project Fretloom.Desktop -- --route=/atlas
 ```
 
-如果本地 `dotnet test` 的 testhost 因系统权限无法启动（Windows 上 `Win32Exception (5) OpenProcess`），把 `Fretloom.Core.Tests/bin/Debug/net10.0` 复制到临时目录后执行 `dotnet vstest Fretloom.Core.Tests.dll`；CI 的 Linux / Windows runner 上 `dotnet test` 正常。
+如果本地 `dotnet test` 的 testhost 因系统权限无法启动（Windows 上 `Win32Exception (5) OpenProcess`），把 `Fretloom.Core.Tests/bin/Debug/net10.0` 复制到临时目录后执行 `dotnet vstest Fretloom.Core.Tests.dll`；CI 的 Ubuntu / Windows runner 上 `dotnet test` 正常。
 
 ## 代码约定
 
@@ -33,7 +33,7 @@ dotnet run --project Fretloom.Desktop -- --route=/atlas
 - **可访问性**：交互控件优先用原生 `Button` / `TextBox` / `ComboBox` / `Slider`，提供有意义的文本；给主要控件加 `AutomationProperties.AutomationId` 与 `Name`。
 - **数据兼容**：修改 `AppState` 时保持旧存档可读（新增字段给默认值，`Normalize` 中补缺），并在 `AppStoreTests` 增加持久化 / 导入导出用例。
 - **音频**：新增声音请走 `GuitarSynth` + `IAudioBackend`，不要在页面直接引用平台 API；确保没有音频设备时仍能静默运行。
-- **跨平台**：避免在共享 UI 里使用平台特定 API；桌面端平台差异用条件编译或 `IAudioBackend` 隔离，并验证 `win-x64`、`linux-x64`、`osx-arm64` 的发布构建。
+- **跨平台**：避免在共享 UI 里使用平台特定 API；桌面端平台差异用条件编译或 `IAudioBackend` 隔离，并验证 `win-x64`、`osx-arm64`、`osx-x64` 的发布构建（Linux 与 iOS 自 v1.0.1 起不再发布）。
 
 ## 提交与 PR
 
