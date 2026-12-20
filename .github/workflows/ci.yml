@@ -57,8 +57,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - uses: android-actions/setup-android@v3
       - name: Install Android workload
         run: dotnet workload install android || sudo env "PATH=$PATH" dotnet workload install android
+      - name: Ensure Android SDK platform 36
+        shell: bash
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKMANAGER=$(find "$SDK/cmdline-tools" -name sdkmanager -type f | head -n 1)
+          echo "sdkmanager: $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          yes | "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" >/dev/null || true
       - name: Build debug APK
         run: dotnet build Fretloom.Android/Fretloom.Android.csproj -c Debug -f net10.0-android -p:AndroidKeyStore=false
