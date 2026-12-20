@@ -18,7 +18,7 @@ env:
   DOTNET_VERSION: '10.0.x'
   DOTNET_NOLOGO: 'true'
   DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
-  VERSION: ${{ inputs.version || github.ref_name }}
+  RELEASE_VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
   test:
@@ -53,7 +53,7 @@ jobs:
         shell: pwsh
         run: |
           @"
-          Fretloom 弦迹 $env:VERSION — Windows x64
+          Fretloom 弦迹 $env:RELEASE_VERSION — Windows x64
           1. 解压整个文件夹，不要只复制 exe。
           2. 双击 Fretloom.Desktop.exe 启动。首次启动可能需要几秒。
           3. 数据保存在 %LOCALAPPDATA%\Fretloom\state.json；可在「学习档案」导出备份。
@@ -123,7 +123,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          VERSION_NUM="${VERSION#v}"
+          VERSION_NUM="${RELEASE_VERSION#v}"
           for ARCH in arm64 x64; do
             RID="osx-${ARCH}"
             dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r "$RID" \
@@ -270,7 +270,7 @@ jobs:
         shell: bash
         run: |
           cat > release-body.md <<EOF
-          # Fretloom 弦迹 ${VERSION}
+          # Fretloom 弦迹 ${RELEASE_VERSION}
 
           面向有基础指弹爱好者的跨端吉他进阶练习室：**指板地图、寻音挑战、9 首内置练习、跟练播放器、节拍器、耳力训练、21 个和弦与 CAGED 五型、进阶路径、学习档案**。全部数据保存在本机，离线可用。
 
@@ -305,8 +305,8 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.VERSION }}
-          name: Fretloom 弦迹 ${{ env.VERSION }}
+          tag_name: ${{ env.RELEASE_VERSION }}
+          name: Fretloom 弦迹 ${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
           body_path: release-body.md
           draft: false
