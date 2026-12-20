@@ -1,0 +1,304 @@
+name: Release all platforms
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release tag, e.g. v1.0.0'
+        required: true
+        default: 'v1.0.0'
+
+permissions:
+  contents: write
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  test:
+    name: Core tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Run unit tests
+        run: dotnet test Fretloom.Core.Tests/Fretloom.Core.Tests.csproj -c Release --logger "console;verbosity=normal"
+
+  windows:
+    name: Windows x64 portable
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Publish Windows desktop
+        run: >
+          dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r win-x64
+          --self-contained true -p:DebugType=none -p:DebugSymbols=false -o publish/win-x64
+      - name: Add readme
+        shell: pwsh
+        run: |
+          @"
+          Fretloom 弦迹 $env:VERSION — Windows x64
+          1. 解压整个文件夹，不要只复制 exe。
+          2. 双击 Fretloom.Desktop.exe 启动。首次启动可能需要几秒。
+          3. 数据保存在 %LOCALAPPDATA%\Fretloom\state.json；可在「学习档案」导出备份。
+          "@ | Set-Content -Encoding UTF8 publish/win-x64/README.txt
+      - name: Archive
+        shell: pwsh
+        run: Compress-Archive -Path publish/win-x64/* -DestinationPath Fretloom-windows-x64.zip -CompressionLevel Optimal
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fretloom-windows-x64
+          path: Fretloom-windows-x64.zip
+          if-no-files-found: error
+
+  linux:
+    name: Linux x64 desktop
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Install Linux desktop dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libx11-6 libice6 libsm6 libfontconfig1 libfreetype6 libxrandr2 libxi6 libxcursor1 libxext6 libgl1 libegl1
+      - name: Publish Linux desktop
+        run: >
+          dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r linux-x64
+          --self-contained true -p:DebugType=none -p:DebugSymbols=false -o publish/linux-x64
+      - name: Add launcher and readme
+        run: |
+          chmod +x publish/linux-x64/Fretloom.Desktop
+          cat > publish/linux-x64/README.txt <<'EOF'
+          Fretloom 弦迹 — Linux x64
+          1. 解压后进入目录，运行 ./Fretloom.Desktop
+          2. 需要图形桌面（X11/Wayland）与 libX11/libGL 等常见运行库。
+          3. 若系统有 ffplay、mpv、paplay 或 aplay，会自动用于播放合成音色；没有也能运行，仅无声。
+          4. 数据保存在 ~/.local/share/Fretloom/state.json（或 $XDG_DATA_HOME）。
+          EOF
+          cat > publish/linux-x64/Fretloom.desktop <<'EOF'
+          [Desktop Entry]
+          Type=Application
+          Name=Fretloom 弦迹
+          Comment=吉他指板进阶练习室
+          Exec=Fretloom.Desktop
+          Terminal=false
+          Categories=Education;Music;
+          EOF
+          tar -C publish/linux-x64 -czf Fretloom-linux-x64.tar.gz .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fretloom-linux-x64
+          path: Fretloom-linux-x64.tar.gz
+          if-no-files-found: error
+
+  macos:
+    name: macOS universal (arm64 + x64)
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Publish and bundle macOS apps
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION_NUM="${VERSION#v}"
+          for ARCH in arm64 x64; do
+            RID="osx-${ARCH}"
+            dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r "$RID" \
+              --self-contained true -p:DebugType=none -p:DebugSymbols=false -o "publish/$RID"
+            STAGE="publish/bundle-$ARCH"
+            rm -rf "$STAGE"
+            APP="$STAGE/Fretloom.app"
+            mkdir -p "$APP/Contents/MacOS"
+            cp -R "publish/$RID/." "$APP/Contents/MacOS/"
+            cat > "$APP/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleName</key><string>Fretloom</string>
+            <key>CFBundleDisplayName</key><string>Fretloom 弦迹</string>
+            <key>CFBundleIdentifier</key><string>app.fretloom.desktop</string>
+            <key>CFBundleExecutable</key><string>Fretloom.Desktop</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION_NUM}</string>
+            <key>CFBundleVersion</key><string>${VERSION_NUM}</string>
+            <key>LSMinimumSystemVersion</key><string>12.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+            <key>NSPrincipalClass</key><string>NSApplication</string>
+          </dict>
+          </plist>
+          EOF
+            chmod +x "$APP/Contents/MacOS/Fretloom.Desktop"
+            # Ad-hoc signature lets the app run locally on the build machine; public
+            # distribution still requires Developer ID signing + notarization.
+            codesign --force --deep --sign - "$APP" || true
+            (cd "$STAGE" && ditto -c -k --sequesterRsrc --keepParent Fretloom.app "../../Fretloom-macos-${ARCH}.zip")
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fretloom-macos
+          path: |
+            Fretloom-macos-arm64.zip
+            Fretloom-macos-x64.zip
+          if-no-files-found: error
+
+  android:
+    name: Android APK
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android workload
+        run: dotnet workload install android || sudo env "PATH=$PATH" dotnet workload install android
+      - name: Publish Android APK
+        run: >
+          dotnet publish Fretloom.Android/Fretloom.Android.csproj -c Release -f net10.0-android
+          -p:AndroidPackageFormat=apk -p:AndroidKeyStore=false -o publish/android
+      - name: Collect APK
+        run: |
+          set -euo pipefail
+          APK=$(find publish/android Fretloom.Android/bin/Release -name '*-Signed.apk' | head -n 1)
+          if [ -z "$APK" ]; then echo "Signed APK not found"; find publish/android Fretloom.Android/bin/Release -name '*.apk' || true; exit 1; fi
+          cp "$APK" Fretloom-android.apk
+          ls -lh Fretloom-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fretloom-android
+          path: Fretloom-android.apk
+          if-no-files-found: error
+
+  ios:
+    name: iOS simulator + unsigned device app
+    needs: test
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Install iOS workload
+        run: dotnet workload install ios || sudo env "PATH=$PATH" dotnet workload install ios
+      - name: Build simulator app
+        shell: bash
+        run: |
+          set -euo pipefail
+          dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios \
+            -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false -p:ArchiveOnBuild=false
+          APP=$(find Fretloom.iOS/bin/Release/net10.0-ios/iossimulator-arm64 -name '*.app' -type d | head -n 1)
+          if [ -z "$APP" ]; then echo "Simulator .app not found"; find Fretloom.iOS/bin/Release -type d | head -n 30 || true; exit 1; fi
+          echo "APP=$APP" >> "$GITHUB_ENV"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" Fretloom-ios-simulator-arm64.zip
+          ls -lh Fretloom-ios-simulator-arm64.zip
+      - name: Build unsigned device app (best effort)
+        shell: bash
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios \
+            -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false -p:ArchiveOnBuild=false -p:CodesignKey="" -p:CodesignProvision=""
+          APP=$(find Fretloom.iOS/bin/Release/net10.0-ios/ios-arm64 -name '*.app' -type d | head -n 1)
+          if [ -n "$APP" ]; then ditto -c -k --sequesterRsrc --keepParent "$APP" Fretloom-ios-arm64-unsigned.zip; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fretloom-ios-simulator
+          path: Fretloom-ios-simulator-arm64.zip
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fretloom-ios-device-unsigned
+          path: Fretloom-ios-arm64-unsigned.zip
+          if-no-files-found: ignore
+
+  release:
+    name: Publish GitHub Release
+    needs: [windows, linux, macos, android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Collect assets and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          cp artifacts/*.zip artifacts/*.tar.gz artifacts/*.apk release-assets/
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          ls -lh
+      - name: Write release notes
+        shell: bash
+        run: |
+          cat > release-body.md <<EOF
+          # Fretloom 弦迹 ${VERSION}
+
+          面向有基础指弹爱好者的跨端吉他进阶练习室：**指板地图、寻音挑战、9 首内置练习、跟练播放器、节拍器、耳力训练、21 个和弦与 CAGED 五型、进阶路径、学习档案**。全部数据保存在本机，离线可用。
+
+          ## 下载
+
+          | 平台 | 文件 | 说明 |
+          | --- | --- | --- |
+          | Windows x64 | \`Fretloom-windows-x64.zip\` | 解压后运行 \`Fretloom.Desktop.exe\`（自包含，无需安装 .NET） |
+          | Linux x64 | \`Fretloom-linux-x64.tar.gz\` | 解压后运行 \`./Fretloom.Desktop\`；有 ffplay/mpv/paplay/aplay 时自动出声 |
+          | macOS Apple Silicon | \`Fretloom-macos-arm64.zip\` | 解压得到 \`Fretloom.app\`；首次打开如被 Gatekeeper 拦截，右键 → 打开，或 \`xattr -dr com.apple.quarantine Fretloom.app\` |
+          | macOS Intel | \`Fretloom-macos-x64.zip\` | 同上 |
+          | Android | \`Fretloom-android.apk\` | 允许「安装未知来源应用」后安装；手机与平板均适用 |
+          | iOS / iPadOS | \`Fretloom-ios-simulator-arm64.zip\` | Xcode 模拟器版本（arm64），用于验证与开发预览；若出现 \`Fretloom-ios-arm64-unsigned.zip\`，为未签名真机包，需要 Apple 开发者证书重签后才能安装 |
+
+          > **iOS 真机说明**：苹果要求真机 / App Store 构建使用 Apple Developer 证书签名。仓库无法替你的开发者账号签名，因此自动发布提供的是模拟器 app（及可选的未签名真机 app）；签名步骤见 README「iOS 签名与发布」。
+
+          ## 安装提示
+
+          - Windows SmartScreen 可能提示未知发布者（未购买代码签名证书），选择「更多信息 → 仍要运行」。
+          - macOS 构建为 ad-hoc 签名；公开分发前建议使用 Developer ID 签名并 notarize。
+          - Android 构建使用调试签名，适合直接安装体验；上架商店请配置自己的 keystore。
+          - 练习记录默认保存在本机；换机前可在「学习档案 → 导出 JSON 备份」迁移。
+
+          ## 校验
+
+          \`SHA256SUMS.txt\` 包含所有发布文件的 SHA-256。
+
+          ## 从源码运行
+
+          需要 .NET 10 SDK。\`dotnet run --project Fretloom.Desktop\`；详见 README。
+          EOF
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.VERSION }}
+          name: Fretloom 弦迹 ${{ env.VERSION }}
+          target_commitish: ${{ github.sha }}
+          body_path: release-body.md
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: true
+          files: release-assets/*

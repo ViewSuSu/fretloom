@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_VERSION: '10.0.x'
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+
+jobs:
+  core:
+    name: Core tests · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Restore
+        run: dotnet restore Fretloom.Core.Tests/Fretloom.Core.Tests.csproj
+      - name: Test music theory, exercises, chords and plan
+        run: dotnet test Fretloom.Core.Tests/Fretloom.Core.Tests.csproj -c Release --no-restore --logger "console;verbosity=normal"
+
+  desktop-linux:
+    name: Desktop smoke build · Linux
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Build UI
+        run: dotnet build Fretloom/Fretloom.csproj -c Release
+      - name: Publish Linux desktop (smoke)
+        run: dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:DebugType=none -o publish/linux-x64
+
+  android:
+    name: Android debug APK smoke build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ env.DOTNET_VERSION }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android workload
+        run: dotnet workload install android || sudo env "PATH=$PATH" dotnet workload install android
+      - name: Build debug APK
+        run: dotnet build Fretloom.Android/Fretloom.Android.csproj -c Debug -f net10.0-android -p:AndroidKeyStore=false

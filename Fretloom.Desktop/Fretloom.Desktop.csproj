@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!--If you are willing to use platform-specific APIs, use conditional compilation.
+    See https://docs.avaloniaui.net/docs/guides/platforms/platform-specific-code/dotnet for more details.-->
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Fretloom.Desktop</AssemblyName>
+    <RootNamespace>Fretloom.Desktop</RootNamespace>
+    <Version>1.0.0</Version>
+    <ApplicationIcon>..\Fretloom\Assets\AppIcon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- NAudio is used on Windows; Linux and macOS use a process-backed player. -->
+  <PropertyGroup>
+    <FretloomUseWindowsAudio Condition="'$(RuntimeIdentifier)' == '' and $([MSBuild]::IsOSPlatform('Windows'))">true</FretloomUseWindowsAudio>
+    <FretloomUseWindowsAudio Condition="$(RuntimeIdentifier.StartsWith('win'))">true</FretloomUseWindowsAudio>
+    <DefineConstants Condition="'$(FretloomUseWindowsAudio)' == 'true'">$(DefineConstants);WINDOWS_AUDIO</DefineConstants>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="NAudio" Condition="'$(FretloomUseWindowsAudio)' == 'true'" />
+    <PackageReference Include="AvaloniaUI.DiagnosticsSupport" >
+      <IncludeAssets Condition="'$(Configuration)' != 'Debug'">None</IncludeAssets>
+      <PrivateAssets Condition="'$(Configuration)' != 'Debug'">All</PrivateAssets>
+    </PackageReference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Fretloom\Fretloom.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(FretloomUseWindowsAudio)' != 'true'">
+    <Compile Remove="DesktopAudioBackend.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(FretloomUseWindowsAudio)' == 'true'">
+    <Compile Remove="ProcessAudioBackend.cs" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fretloom 弦迹 · 把指板，练成你的地图</title>
+  <meta name="description" content="Fretloom 弦迹是一款面向指弹爱好者的跨端吉他进阶练习室：指板地图、寻音挑战、9 首原创练习、跟练播放器、节拍器、耳力训练、和弦词典与进阶路径。本地优先、离线可用，支持 Windows / Linux / macOS / Android / iOS。" />
+  <meta name="theme-color" content="#183B2D" />
+  <meta property="og:title" content="Fretloom 弦迹 · 把指板，练成你的地图" />
+  <meta property="og:description" content="面向「会弹一点，但指板不熟」的指弹爱好者的跨端吉他进阶练习室。本地优先、离线可用。" />
+  <meta property="og:type" content="website" />
+  <meta property="og:image" content="assets/dashboard.webp" />
+  <link rel="icon" href="assets/icon.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="Fretloom 弦迹 首页">
+        <img src="assets/icon.png" alt="" width="40" height="40" />
+        <span class="brand-text"><strong>Fretloom</strong><small>弦迹 · 指板进阶练习室</small></span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="打开导航">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="主导航">
+        <a href="#why">为什么</a>
+        <a href="#features">功能</a>
+        <a href="#exercises">练习曲</a>
+        <a href="#download">下载</a>
+        <a href="#research">调研</a>
+        <a class="nav-github" href="https://github.com/ViewSuSu/fretloom" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+        <a class="btn btn-primary btn-small" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">下载 v1.0</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="dash"></span>Fretloom 弦迹 · 跨端吉他进阶练习室</p>
+          <h1>把指板，<br /><em>练成你的地图。</em></h1>
+          <p class="lead">会照着六线谱弹几首，却叫不出音名、换个把位就迷路？Fretloom 把「听到 → 在指板上找到 → 弹出来 → 放进音乐」串成一条每天 10–15 分钟的练习闭环。</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">下载桌面端与移动端 <span aria-hidden="true">→</span></a>
+            <a class="btn btn-ghost" href="https://github.com/ViewSuSu/fretloom" target="_blank" rel="noopener">在 GitHub 查看源码</a>
+          </div>
+          <ul class="platform-list" aria-label="支持平台">
+            <li>Windows</li>
+            <li>Linux</li>
+            <li>macOS</li>
+            <li>Android</li>
+            <li>iOS</li>
+          </ul>
+          <p class="hero-note"><span class="dot" aria-hidden="true"></span>无需账号 · 不联网 · 练习记录只保存在本机</p>
+        </div>
+        <div class="hero-visual">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <figure class="shot shot-desktop">
+            <img src="assets/dashboard.webp" width="1440" height="1000" alt="Fretloom 桌面端「今日练习」页面：暖纸色背景与深绿主卡，显示今日三件事、目标环与最近七天柱图。" />
+          </figure>
+          <figure class="shot shot-phone">
+            <img src="assets/mobile-dashboard.webp" width="390" height="844" alt="Fretloom 手机端「今日练习」页面。" />
+          </figure>
+          <div class="float-chip float-chip-top" aria-hidden="true"><span class="chip-dot"></span>9 首原创练习 · 4 种调弦</div>
+          <div class="float-chip float-chip-bottom" aria-hidden="true"><strong>10–15</strong> 分钟 / 天</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="项目数据">
+      <div class="container stats-grid">
+        <div class="stat"><strong>11</strong><span>种音阶</span></div>
+        <div class="stat"><strong>4</strong><span>种调弦</span></div>
+        <div class="stat"><strong>9</strong><span>首原创练习</span></div>
+        <div class="stat"><strong>21</strong><span>个和弦 · CAGED</span></div>
+        <div class="stat"><strong>3</strong><span>种耳力模式</span></div>
+        <div class="stat"><strong>227</strong><span>个自动化测试</span></div>
+      </div>
+    </section>
+
+    <section class="section why" id="why">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow"><span class="dash"></span>为什么是 Fretloom</p>
+          <h2>不是另一个曲库，<br />而是<em>指板内化</em>的闭环。</h2>
+          <p class="section-lead">市面上的平台不缺内容，缺的是从「照着 TAB 弹」到「知道自己在弹什么」的那一步。Fretloom 只做这一步，并把每一步都做成能坚持的日课。</p>
+        </div>
+        <div class="why-grid">
+          <article class="why-card">
+            <span class="why-num">01</span>
+            <h3>先把位置，变成直觉</h3>
+            <p>指板地图把音名、级数、音程铺在 0–12 品上；寻音挑战用 10 题一轮逼你真正找到音，答错就揭晓所有正确位置。位置熟了，音阶与乐句才不是死记。</p>
+            <ul class="ticks">
+              <li>音名 / 级数 / 音程三种视图</li>
+              <li>按音名记录正确率与弱项</li>
+              <li>4 种调弦、11 种音阶自由切换</li>
+            </ul>
+          </article>
+          <article class="why-card why-card-dark">
+            <span class="why-num">02</span>
+            <h3>再把位置，弹成音乐</h3>
+            <p>9 首原创短练习，每一首都从音阶、双音、交替低音到完整小品。六线谱、指板高亮、示范与跟弹、变速循环、预备拍与节拍器都在同一页。</p>
+            <ul class="ticks">
+              <li>听示范 / 跟弹两种模式</li>
+              <li>50%–100% 变速与片段循环</li>
+              <li>Travis、DADGAD、泛音、布鲁斯</li>
+            </ul>
+          </article>
+          <article class="why-card why-card-amber">
+            <span class="why-num">03</span>
+            <h3>最后，让耳朵先找到</h3>
+            <p>音程听辨、听音辨名、音阶度数三种耳力模式，每轮 10 题。听到 → 在指板上验证 → 放进乐句，耳朵和手指一起长。</p>
+            <ul class="ticks">
+              <li>即时反馈与逐题回顾</li>
+              <li>分模式正确率与档案</li>
+              <li>21 个和弦、扫弦与分解试听</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section features" id="features">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow"><span class="dash"></span>功能一览</p>
+          <h2>打开就能练，<br />练完就知道<em>下一步</em>。</h2>
+        </div>
+        <div class="feature-grid">
+          <article class="feature feature-wide feature-dark">
+            <div class="feature-copy">
+              <p class="feature-kicker">Fretboard Atlas</p>
+              <h3>指板地图</h3>
+              <p>11 种音阶 × 12 个根音 × 4 种调弦，整张 0–12 品指板一屏铺开。按音名、级数或音程查看，切换把位范围、显示音阶外音；点任意品格听音，看它是什么音、第几级。</p>
+              <p class="feature-tags"><span>音名</span><span>级数</span><span>音程</span><span>听音阶</span><span>把位过滤</span></p>
+            </div>
+            <figure class="feature-shot"><img src="assets/atlas.webp" width="1440" height="1000" alt="指板地图页面：C 大调音阶在 0–12 品指板上的音名与级数标记。" /></figure>
+          </article>
+
+          <article class="feature feature-narrow">
+            <div class="feature-copy">
+              <p class="feature-kicker">Find the Note</p>
+              <h3>寻音挑战</h3>
+              <p>给出一个目标音名或级数，在指板上点出它。答对绿色确认，答错红色提示并标出所有正确位置——连对、正确率与每个音名的强弱项都会被记住。</p>
+            </div>
+            <figure class="feature-shot"><img src="assets/atlas-quiz-feedback.webp" width="1440" height="1000" alt="寻音挑战答题反馈：选错后标出正确位置并显示提示。" /></figure>
+          </article>
+
+          <article class="feature feature-narrow">
+            <div class="feature-copy">
+              <p class="feature-kicker">Practice Room</p>
+              <h3>跟练播放器</h3>
+              <p>六线谱、当前位置指板与播放控制同屏。听示范或跟弹，开关预备拍、节拍器、伴奏；50%–100% 变速、±BPM、循环片段，空格即停即走。</p>
+            </div>
+            <figure class="feature-shot"><img src="assets/practice.webp" width="1440" height="1000" alt="跟练页面：指纹 Travis 交替低音的六线谱、播放控制与右侧指板提示。" /></figure>
+          </article>
+
+          <article class="feature feature-wide feature-sage">
+            <div class="feature-copy">
+              <p class="feature-kicker">Rhythm Studio</p>
+              <h3>节奏工坊</h3>
+              <p>40–220 BPM，4/4、3/4、6/8、2/4 拍号，四分到十六分细分；重音开关、Tap 测速、速度预设与练习计时。视觉拍点与声音由同一时钟驱动，6/8 的「2 组 × 3」与三连音都有专门的口令提示。</p>
+              <p class="feature-tags"><span>拍号</span><span>细分</span><span>重音</span><span>Tap Tempo</span><span>计时记录</span></p>
+            </div>
+            <figure class="feature-shot"><img src="assets/rhythm-running.webp" width="1440" height="1000" alt="节奏工坊运行中：80 BPM、4/4 拍、重拍高亮与练习计时。" /></figure>
+          </article>
+
+          <article class="feature feature-narrow feature-amber">
+            <div class="feature-copy">
+              <p class="feature-kicker">Ear Lab</p>
+              <h3>耳力训练</h3>
+              <p>音程听辨（11 种）、听音辨名、音阶度数。每轮 10 题，答完立即反馈并可再听一次；结果页给出得分环、正确率与逐题回顾。</p>
+            </div>
+            <figure class="feature-shot"><img src="assets/ear-feedback.webp" width="1440" height="1000" alt="耳力训练答题反馈：答错后显示正确答案与再听一次按钮。" /></figure>
+          </article>
+
+          <article class="feature feature-narrow feature-chords">
+            <div class="feature-copy">
+              <p class="feature-kicker">Chord Atlas</p>
+              <h3>和弦词典</h3>
+              <p>21 个常用和弦，按开放、横按、七和弦与色彩和弦筛选；大图和弦图、逐弦指法与上手提示，扫弦与分解两种试听。还有 CAGED 五种可移动形状。</p>
+            </div>
+            <figure class="feature-shot"><img src="assets/chords.webp" width="1440" height="1000" alt="和弦词典：C 大和弦的大图、逐弦指法与扫弦/分解试听。" /></figure>
+          </article>
+        </div>
+
+        <div class="more-grid" aria-label="更多功能">
+          <article class="more-card">
+            <h3>练习曲库</h3>
+            <p>9 首原创练习，按方向与难度筛选、搜索；记录每首的完成次数与最佳 BPM。</p>
+            <a href="#exercises">看曲目 <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="more-card">
+            <h3>进阶路径</h3>
+            <p>4 个阶段、12 个任务。完成寻音、耳力或跟练自动打勾，也可手动补记；永远告诉你下一项练什么。</p>
+            <a href="assets/plan.webp" target="_blank" rel="noopener">看路径页 <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="more-card">
+            <h3>工具箱</h3>
+            <p>节奏、耳力、和弦三件小工具，加上三套 10 分钟练习组合，把零散练习连成一条线。</p>
+            <a href="https://github.com/ViewSuSu/fretloom" target="_blank" rel="noopener">看源码 <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="more-card">
+            <h3>学习档案</h3>
+            <p>累计时长、连续打卡、正确率、近 7 天柱图；昵称、每日目标与音量。JSON 导出/导入，换机不丢。</p>
+            <a href="assets/profile.webp" target="_blank" rel="noopener">看档案页 <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section exercises" id="exercises">
+      <div class="container">
+        <div class="section-head section-head-light">
+          <p class="eyebrow"><span class="dash"></span>九首原创练习</p>
+          <h2>从一条音阶，<br />到一首完整的<em>指弹小品</em>。</h2>
+          <p class="section-lead">覆盖音阶与模进、指板定位、指弹表达与技法专项。每首都带完整六线谱、目标、分步练法与指弹笔记。</p>
+        </div>
+        <ol class="track-list">
+          <li><span class="track-no">01</span><div class="track-main"><strong>晨光</strong><span>C 大调双八度音阶</span></div><span class="track-tag">入门</span><span class="track-meta">76 BPM · 标准调弦</span></li>
+          <li><span class="track-no">02</span><div class="track-main"><strong>晨露</strong><span>C 大调五声开放把位</span></div><span class="track-tag">入门</span><span class="track-meta">72 BPM · 标准调弦</span></li>
+          <li><span class="track-no">03</span><div class="track-main"><strong>松风</strong><span>G 大调三度模进</span></div><span class="track-tag">进阶</span><span class="track-meta">86 BPM · 标准调弦</span></li>
+          <li><span class="track-no">04</span><div class="track-main"><strong>双声</strong><span>G/B 弦三度双音导航</span></div><span class="track-tag">进阶</span><span class="track-meta">72 BPM · 标准调弦</span></li>
+          <li><span class="track-no">05</span><div class="track-main"><strong>指纹</strong><span>Travis 交替低音 C 大调</span></div><span class="track-tag">进阶</span><span class="track-meta">68 BPM · 标准调弦</span></li>
+          <li><span class="track-no">06</span><div class="track-main"><strong>微光</strong><span>Em7 分解和弦律动</span></div><span class="track-tag">进阶</span><span class="track-meta">70 BPM · 标准调弦</span></li>
+          <li><span class="track-no">07</span><div class="track-main"><strong>山谷回声</strong><span>DADGAD 泛音与留白</span></div><span class="track-tag">进阶</span><span class="track-meta">60 BPM · DADGAD</span></li>
+          <li><span class="track-no">08</span><div class="track-main"><strong>蛛网</strong><span>半音阶爬格</span></div><span class="track-tag">进阶</span><span class="track-meta">64 BPM · 标准调弦</span></li>
+          <li><span class="track-no">09</span><div class="track-main"><strong>夜航</strong><span>A 小调布鲁斯 12 小节</span></div><span class="track-tag track-tag-hard">挑战</span><span class="track-meta">78 BPM · 标准调弦</span></li>
+        </ol>
+        <figure class="library-shot"><img src="assets/library.webp" width="1440" height="1000" alt="练习曲库页面：九首练习的卡片列表，可筛选、搜索与查看最佳 BPM。" /></figure>
+      </div>
+    </section>
+
+    <section class="section routine" id="routine">
+      <div class="container">
+        <div class="section-head">
+          <p class="eyebrow"><span class="dash"></span>每天 10–15 分钟</p>
+          <h2>今天，只练<em>三件小事</em>。</h2>
+        </div>
+        <div class="routine-grid">
+          <article class="routine-step">
+            <span class="routine-time">2 分钟</span>
+            <span class="routine-num">01</span>
+            <h3>寻音挑战 · 10 题</h3>
+            <p>先让眼睛和手指在指板上对齐。答错没关系，记住位置比分数重要。</p>
+            <a href="assets/atlas-quiz-feedback.webp" target="_blank" rel="noopener">看寻音反馈 <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="routine-step">
+            <span class="routine-time">5 分钟</span>
+            <span class="routine-num">02</span>
+            <h3>跟练一首 · 慢速起步</h3>
+            <p>先听示范，再跟弹；把速度降到 60%–75%，打开循环反复练最难的两小节。</p>
+            <a href="assets/practice.webp" target="_blank" rel="noopener">看练习室 <span aria-hidden="true">→</span></a>
+          </article>
+          <article class="routine-step">
+            <span class="routine-time">3 分钟</span>
+            <span class="routine-num">03</span>
+            <h3>耳力热身 · 一轮</h3>
+            <p>听音程或级数，先在脑子里找到它，再在指板上弹出来验证。</p>
+            <a href="assets/ear-feedback.webp" target="_blank" rel="noopener">看耳力训练 <span aria-hidden="true">→</span></a>
+          </article>
+        </div>
+        <p class="routine-note">三件事完成后，今日目标自动点亮；连续天数、周柱图与档案会替你记住每一次摸琴。</p>
+      </div>
+    </section>
+
+    <section class="section download" id="download">
+      <div class="container">
+        <div class="download-panel">
+          <div class="download-head">
+            <div>
+              <p class="eyebrow"><span class="dash"></span>下载 Fretloom 弦迹</p>
+              <h2>五个平台，<em>一次发布</em>。</h2>
+              <p class="section-lead">每次打 tag，GitHub Actions 会同时构建 Windows、Linux、macOS、Android 与 iOS 的产物，汇总到同一个 Release，并附上 SHA-256 校验。</p>
+            </div>
+            <a class="btn btn-amber" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">前往最新 Release <span aria-hidden="true">→</span></a>
+          </div>
+          <div class="download-grid">
+            <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
+              <span class="os-tag">Windows x64</span>
+              <h3>Windows 桌面端</h3>
+              <code>Fretloom-windows-x64.zip</code>
+              <p>解压后运行 <code>Fretloom.Desktop.exe</code>，自包含，无需安装 .NET。首次运行 SmartScreen 提示时选「更多信息 → 仍要运行」。</p>
+              <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
+            </a>
+            <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
+              <span class="os-tag">Linux x64</span>
+              <h3>Linux 桌面端</h3>
+              <code>Fretloom-linux-x64.tar.gz</code>
+              <p>解压后运行 <code>./Fretloom.Desktop</code>。装有 ffplay、mpv、paplay 或 aplay 时自动出声；没有也能运行。</p>
+              <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
+            </a>
+            <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
+              <span class="os-tag">macOS · arm64 / x64</span>
+              <h3>macOS 桌面端</h3>
+              <code>Fretloom-macos-arm64.zip</code>
+              <code>Fretloom-macos-x64.zip</code>
+              <p>解压得到 <code>Fretloom.app</code>。当前为 ad-hoc 签名，首次打开如被拦截请右键 → 打开。</p>
+              <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
+            </a>
+            <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
+              <span class="os-tag">Android 6.0+</span>
+              <h3>Android APK</h3>
+              <code>Fretloom-android.apk</code>
+              <p>手机与平板通用，允许「安装未知来源应用」后安装。当前为调试签名，适合直接安装体验。</p>
+              <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
+            </a>
+            <a class="download-card" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
+              <span class="os-tag">iOS / iPadOS</span>
+              <h3>iOS 模拟器包</h3>
+              <code>Fretloom-ios-simulator-arm64.zip</code>
+              <p>用于 Apple Silicon Mac 上的 Xcode 模拟器预览。真机与 App Store 需要 Apple 开发者证书签名，详见发布指南。</p>
+              <span class="download-link">下载 <span aria-hidden="true">↓</span></span>
+            </a>
+            <a class="download-card download-card-check" href="https://github.com/ViewSuSu/fretloom/releases/latest" target="_blank" rel="noopener">
+              <span class="os-tag">校验</span>
+              <h3>SHA-256 校验文件</h3>
+              <code>SHA256SUMS.txt</code>
+              <p>下载后可用 <code>sha256sum -c</code> 或 <code>shasum -a 256 -c</code> 核对全部产物。</p>
+              <span class="download-link">查看 Release <span aria-hidden="true">→</span></span>
+            </a>
+          </div>
+          <p class="download-footnote">需要自己构建或签名？阅读 <a href="https://github.com/ViewSuSu/fretloom/blob/main/docs/release.md" target="_blank" rel="noopener">docs/release.md</a>。本页面由 GitHub Actions 自动部署。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section research" id="research">
+      <div class="container research-grid">
+        <div class="research-copy">
+          <p class="eyebrow"><span class="dash"></span>产品调研</p>
+          <h2>先看清市场，<br />再决定<em>不做什么</em>。</h2>
+          <p class="section-lead">产品方向来自对 14 个产品 / 产品组的桌面研究：Fender Play、Yousician、Guitar Pro 8、Ultimate Guitar、JustinGuitar、TrueFire、Rocksmith+、Chordify、GuitarTuna、Functional Ear Trainer、Fretboard Learn、Tenuto、Pickup Music 等，共 46 条参考文献。</p>
+          <a class="btn btn-ghost" href="https://github.com/ViewSuSu/fretloom/blob/main/docs/research.md" target="_blank" rel="noopener">阅读完整调研报告 <span aria-hidden="true">→</span></a>
+        </div>
+        <ul class="research-findings">
+          <li><span>01</span><p>市场不缺内容，缺的是<strong>「指板内化」闭环</strong>：从照着 TAB 弹，到知道自己在弹什么。</p></li>
+          <li><span>02</span><p>实时复音识别是重资产，不是入场券。先用客观题判分、录音回听与自评清单做轻反馈。</p></li>
+          <li><span>03</span><p>最值得学的是<strong>练习播放器的人体工学</strong>：循环、变速、预备拍、同步谱与可视化节拍。</p></li>
+          <li><span>04</span><p>综合平台把指板/耳训当配菜，专项工具把它们做成孤岛——机会是把两者串成 10–15 分钟日课。</p></li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#top" aria-label="Fretloom 弦迹 首页">
+          <img src="assets/icon.png" alt="" width="44" height="44" />
+          <span class="brand-text"><strong>Fretloom</strong><small>弦迹 · 指板进阶练习室</small></span>
+        </a>
+        <p>把指板，练成你的地图。<br />用 Avalonia 12 + C# / .NET 10 构建，本地优先、离线可用。</p>
+      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <div>
+          <h4>产品</h4>
+          <a href="#features">功能一览</a>
+          <a href="#exercises">练习曲</a>
+          <a href="#download">下载</a>
+          <a href="#research">调研报告</a>
+        </div>
+        <div>
+          <h4>仓库</h4>
+          <a href="https://github.com/ViewSuSu/fretloom" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://github.com/ViewSuSu/fretloom/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/ViewSuSu/fretloom/blob/main/docs/architecture.md" target="_blank" rel="noopener">架构说明</a>
+          <a href="https://github.com/ViewSuSu/fretloom/blob/main/docs/release.md" target="_blank" rel="noopener">发布与签名</a>
+        </div>
+        <div>
+          <h4>更多</h4>
+          <a href="https://github.com/ViewSuSu/fretloom/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener">参与贡献</a>
+          <a href="https://github.com/ViewSuSu/fretloom/issues" target="_blank" rel="noopener">反馈问题</a>
+          <a href="https://github.com/ViewSuSu/fretloom/blob/main/LICENSE" target="_blank" rel="noopener">MIT License</a>
+        </div>
+      </nav>
+    </div>
+    <div class="container footer-bottom">
+      <span>© 2026 苏畅 (ViewSuSu) · Fretloom 弦迹</span>
+      <span>内置练习、乐理数据与文案均为原创 · 无账号 · 无遥测</span>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      var toggle = document.querySelector('.nav-toggle');
+      var nav = document.getElementById('site-nav');
+      if (toggle && nav) {
+        toggle.addEventListener('click', function () {
+          var open = nav.classList.toggle('is-open');
+          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          toggle.setAttribute('aria-label', open ? '关闭导航' : '打开导航');
+        });
+        nav.addEventListener('click', function (event) {
+          if (event.target.closest('a')) {
+            nav.classList.remove('is-open');
+            toggle.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

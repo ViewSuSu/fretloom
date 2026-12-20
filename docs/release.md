@@ -1,0 +1,204 @@
+# 发布与签名指南
+
+> 目标：一次 tag，GitHub Actions 同时构建 Windows、Linux、macOS（arm64 + x64）、Android、iOS，并把全部产物放进**同一个 GitHub Release**。
+
+## 1. 发布流程总览
+
+```
+git tag v1.0.0
+git push origin v1.0.0
+        │
+        ▼
+release.yml
+  test (ubuntu) ── 227 个核心测试
+      ├── windows (windows-latest)  → Fretloom-windows-x64.zip
+      ├── linux   (ubuntu-latest)   → Fretloom-linux-x64.tar.gz
+      ├── macos   (macos-15)        → Fretloom-macos-arm64.zip + Fretloom-macos-x64.zip
+      ├── android (ubuntu-latest)   → Fretloom-android.apk
+      └── ios     (macos-15)        → Fretloom-ios-simulator-arm64.zip
+                                        (+ Fretloom-ios-arm64-unsigned.zip，若可构建)
+                  │
+                  ▼
+  release (ubuntu) ── 下载全部 artifact → SHA256SUMS.txt → softprops/action-gh-release 创建 Release
+```
+
+- 每个构建 job 都 `needs: test`；`release` job 等五个平台全部成功后才运行，因此不会出现只发布了一半的版本。
+- 也可以手动触发：Actions → **Release all platforms** → Run workflow，填写 `version`（例如 `v1.0.0`）。手动触发同样会创建 / 更新对应 tag 的 Release（`target_commitish` 为当前提交）。
+- 每个 job 都上传 workflow artifact；即使只想下载某一平台，也可以在 Actions 运行的 Artifacts 区域单独下载。
+
+### 本地模拟发布（不经过 GitHub）
+
+```powershell
+# Windows
+dotnet publish Fretloom.Desktop -c Release -r win-x64 --self-contained true -p:DebugType=none -o publish/win-x64
+Compress-Archive -Path publish/win-x64/* -DestinationPath Fretloom-windows-x64.zip
+```
+
+```bash
+# Linux
+dotnet publish Fretloom.Desktop -c Release -r linux-x64 --self-contained true -p:DebugType=none -o publish/linux-x64
+tar -C publish/linux-x64 -czf Fretloom-linux-x64.tar.gz .
+
+# Android（需要 JDK 21 与 Android SDK）
+dotnet workload install android
+dotnet publish Fretloom.Android -c Release -f net10.0-android -p:AndroidPackageFormat=apk -p:AndroidKeyStore=false
+```
+
+> **JDK 版本**：.NET Android 构建要求 JDK 21。JDK 25 会报 `XA0030: 不支持使用 JDK 版本 25.0.4.1 生成`。CI 使用 `actions/setup-java@v4` 的 Temurin 21；本地请把 `JAVA_HOME` 指向 JDK 21，并设置 `ANDROID_HOME` / `ANDROID_SDK_ROOT`。
+
+## 2. 各平台说明
+
+### Windows x64
+
+- `dotnet publish ... -r win-x64 --self-contained true`，包含 .NET 运行时，无需用户安装 .NET。
+- NAudio 仅在 `win*` RID 或 Windows 本机构建时引用（`FretloomUseWindowsAudio`）；Linux/macOS 发布物不含 NAudio。
+- 未购买代码签名证书：SmartScreen 可能提示未知发布者。正式分发可购买 EV / OV 证书后用 `signtool` 签名 `Fretloom.Desktop.exe` 及 DLL，再打包。
+- 若未来需要安装包，可在发布流程中用 Inno Setup / MSIX 包装 zip；当前选择便携 zip，避免安装权限与卸载残留。
+
+### Linux x64
+
+- 自包含发布，`tar.gz` 内含 `Fretloom.Desktop`、运行库与 `Fretloom.desktop` 启动器。
+- 运行依赖常见桌面库：`libx11-6 libice6 libsm6 libfontconfig1 libfreetype6 libxrandr2 libxi6 libxcursor1 libxext6 libgl1 libegl1`（CI 安装用于冒烟构建）。
+- 音频由 `ProcessAudioBackend` 调用系统播放器：优先 `ffplay` / `mpv`，其次 `paplay` / `aplay`（`afplay` 用于 macOS）。可用 `sudo apt install ffmpeg` 或 `pulseaudio-utils` 获得声音；没有播放器时应用仍可用，仅静音（计时与记录不受影响）。
+- 未打包 AppImage / Flatpak / Snap；需要时可在现有二进制外套 AppImage 工具。
+
+### macOS（arm64 + x64）
+
+- 两个 RID 分别发布：`osx-arm64` 与 `osx-x64`，各自打包为 `Fretloom.app`（`Contents/MacOS` 放发布物，`Contents/Info.plist` 为手写最小配置）。
+- 使用 `codesign --force --deep --sign -` 做 **ad-hoc 签名**，只适合本机或可信分发；首次打开被 Gatekeeper 拦截时右键 → 打开，或 `xattr -dr com.apple.quarantine Fretloom.app`。
+- 正式公开分发需要 Apple Developer ID Application 证书签名 + notarize + staple。可在 macOS job 中导入证书到临时 keychain，然后：
+
+```bash
+codesign --force --deep --options runtime --sign "Developer ID Application: YOUR NAME (TEAMID)" Fretloom.app
+xcrun notarytool submit Fretloom-macos-arm64.zip --keychain-profile "AC_PROFILE" --wait
+xcrun stapler staple Fretloom.app
+```
+
+- 未做 Universal 二进制（arm64 + x64 合并为一个 `.app`），而是分别发布两个 zip；Apple Silicon 用户下载 arm64，Intel 用户下载 x64。
+
+### Android
+
+- `Fretloom.Android`：`ApplicationId=app.fretloom.mobile`、`ApplicationTitle=Fretloom 弦迹`、`SupportedOSPlatformVersion=23`（Android 6.0）、`AndroidPackageFormat=apk`。
+- 发布使用 `-p:AndroidKeyStore=false`：.NET Android 会用调试密钥签名，产出 `*-Signed.apk`，可直接侧载体验。**这不是商店签名**。
+- 上架 Google Play 前，请创建自己的 keystore 并配置 CI secrets（不要提交到仓库）：
+
+```bash
+keytool -genkeypair -v -keystore fretloom-release.keystore -alias fretloom -keyalg RSA -keysize 2048 -validity 10000
+```
+
+然后在 `release.yml` 的 Android job 传入：
+
+```yaml
+env:
+  ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+  ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+  ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+  ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+```
+
+```bash
+echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > fretloom.keystore
+dotnet publish Fretloom.Android -c Release -f net10.0-android \
+  -p:AndroidPackageFormat=aab \
+  -p:AndroidKeyStore=true \
+  -p:AndroidSigningKeyStore=fretloom.keystore \
+  -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+  -p:AndroidSigningKeyPass="$ANDROID_KEY_PASSWORD" \
+  -p:AndroidSigningStorePass="$ANDROID_KEYSTORE_PASSWORD"
+```
+
+- 当前 APK 面向直接安装；未在 Google Play / 国内应用商店上架。
+
+### iOS / iPadOS
+
+- 目标 `net10.0-ios`，最低 iOS 13.0，`CFBundleIdentifier=app.fretloom.mobile`，显示名 `Fretloom 弦迹`，支持 iPhone 与 iPad 全方向。
+- 发布流程构建 **模拟器包**：`RuntimeIdentifier=iossimulator-arm64`、`EnableCodeSigning=false`，把 `.app` 打成 `Fretloom-ios-simulator-arm64.zip`。可在 Apple Silicon Mac 上用 Xcode 的 Simulator 安装运行：
+
+```bash
+unzip Fretloom-ios-simulator-arm64.zip
+xcrun simctl boot "iPhone 15"   # 或任意已安装模拟器
+open -a Simulator
+xcrun simctl install booted Fretloom.app
+xcrun simctl launch booted app.fretloom.mobile
+```
+
+- 同时会尽力构建未签名的真机包 `ios-arm64`（`continue-on-error`）；成功时发布 `Fretloom-ios-arm64-unsigned.zip`。未签名 `.app` 不能直接装到真机。
+- **真机 / TestFlight / App Store 需要 Apple Developer 账号**（$99/年）。在 macOS runner 上配置证书与 provisioning profile 后，把 `ios` job 改为签名构建（示例）：
+
+```bash
+# secrets: IOS_CERT_P12_BASE64, IOS_CERT_PASSWORD, IOS_PROVISION_BASE64, IOS_TEAM_ID
+security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+security import cert.p12 -k build.keychain -P "$IOS_CERT_PASSWORD" -T /usr/bin/codesign
+security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" build.keychain
+mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+echo "$IOS_PROVISION_BASE64" | base64 -d > ~/Library/MobileDevice/Provisioning\ Profiles/fretloom.mobileprovision
+
+dotnet publish Fretloom.iOS -c Release -f net10.0-ios \
+  -p:RuntimeIdentifier=ios-arm64 \
+  -p:EnableCodeSigning=true \
+  -p:CodesignKey="Apple Distribution: YOUR NAME (TEAMID)" \
+  -p:CodesignProvision="Fretloom AppStore" \
+  -p:CodesignKeychain=build.keychain \
+  -p:ArchiveOnBuild=true
+```
+
+  随后用 Xcode Organizer 或 `xcrun altool` / `xcrun notarytool` 上传到 App Store Connect。`ITSAppUsesNonExemptEncryption=false` 已写入 `Info.plist`（本应用不使用非豁免加密）。
+
+> 公共仓库不包含任何 Apple 证书，也不会伪造签名；自动发布提供的是**可运行、可验证的模拟器构建**，真机 IPA 属于需要开发者账号的后续步骤。
+
+## 3. 产物与校验
+
+Release 附件：
+
+```
+Fretloom-windows-x64.zip
+Fretloom-linux-x64.tar.gz
+Fretloom-macos-arm64.zip
+Fretloom-macos-x64.zip
+Fretloom-android.apk
+Fretloom-ios-simulator-arm64.zip
+Fretloom-ios-arm64-unsigned.zip     （可选，若未签名真机构建成功）
+SHA256SUMS.txt
+```
+
+下载后校验：
+
+```bash
+sha256sum -c SHA256SUMS.txt          # Linux
+shasum -a 256 -c SHA256SUMS.txt      # macOS
+Get-FileHash * -Algorithm SHA256     # Windows PowerShell 手工比对
+```
+
+## 4. 版本号从哪来
+
+- `release.yml` 的 `VERSION` 环境变量 = tag（`v1.0.0`）或手动输入的版本。
+- macOS `Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion` 取去掉 `v` 的版本号。
+- 桌面/Android/iOS 项目的 `<Version>` 目前固定 `1.0.0`；发新版本时同步修改：
+  - `Fretloom/Fretloom.csproj`、`Fretloom.Desktop/Fretloom.Desktop.csproj` 的 `<Version>`
+  - `Fretloom.Android/Fretloom.Android.csproj` 的 `<ApplicationDisplayVersion>` 与 `<ApplicationVersion>`（整数递增）
+  - `Fretloom.iOS/Info.plist` 的 `CFBundleShortVersionString` / `CFBundleVersion`
+  - 之后可按需把它们改为读取 `VERSION` 的 MSBuild 属性。
+
+## 5. 故障排查
+
+| 现象 | 原因 / 处理 |
+| --- | --- |
+| Android `XA0030: 不支持使用 JDK 版本 25...` | 使用 JDK 21（`JAVA_HOME` / `setup-java` 的 `java-version: '21'`）。 |
+| `dotnet workload install android` 权限不足 | 使用 `sudo env "PATH=$PATH" dotnet workload install android`（工作流已内置回退）。 |
+| iOS 模拟器 `.app` 找不到 | 检查 `find Fretloom.iOS/bin/Release -name '*.app'` 的实际输出；工作流在失败时会打印目录树。 |
+| Release job 报 unmatched files | 某个平台的产物文件名与预期不一致；下载 artifacts 后 `ls` 检查。工作流使用 `files: release-assets/*` 与 `fail_on_unmatched_files: true`。 |
+| Windows 构建缺少 NAudio | 仅 `win*` RID 会引用 NAudio；不要从 Linux RID 发布 Windows 目标。 |
+| Linux 发布物出现 NAudio | 说明 `FretloomUseWindowsAudio` 判断异常；检查 `RuntimeIdentifier` 是否以 `win` 开头。 |
+| macOS 应用无法打开 | ad-hoc 签名触发 Gatekeeper：右键 → 打开，或 `xattr -dr com.apple.quarantine`。 |
+| 本地 `dotnet test` 报 `Win32Exception (5) OpenProcess` | 本机 testhost 权限问题；把测试输出目录复制到临时目录后 `dotnet vstest Fretloom.Core.Tests.dll`，或依赖 CI。 |
+
+## 6. 发布前检查清单
+
+- [ ] `dotnet build Fretloom/Fretloom.csproj -c Release` 与 `dotnet build Fretloom.Desktop/Fretloom.Desktop.csproj -c Release` 零警告零错误
+- [ ] `dotnet test Fretloom.Core.Tests -c Release` 全绿
+- [ ] 版本号已同步（见第 4 节）
+- [ ] `git status` 干净，未提交 `publish/`、`.tmp-*`、`bin/`、`obj/`
+- [ ] 打 tag 并推送：`git tag v1.0.0 && git push origin v1.0.0`
+- [ ] 观察 Actions：test → 五个平台 → release 全部成功
+- [ ] 打开 Release 页面核对附件与 `SHA256SUMS.txt`；下载 Windows zip 解压试运行
+- [ ] 确认 GitHub Pages 落地页的「最新版本」按钮指向 `/releases/latest`

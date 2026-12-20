@@ -1,0 +1,13 @@
+<Solution>
+  <Project Path="Fretloom.Core/Fretloom.Core.csproj" />
+  <Project Path="Fretloom.Core.Tests/Fretloom.Core.Tests.csproj" />
+  <Project Path="Fretloom.Android/Fretloom.Android.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="Fretloom.Browser/Fretloom.Browser.csproj" />
+  <Project Path="Fretloom.Desktop/Fretloom.Desktop.csproj" />
+  <Project Path="Fretloom.iOS/Fretloom.iOS.csproj">
+    <Deploy />
+  </Project>
+  <Project Path="Fretloom/Fretloom.csproj" />
+</Solution>

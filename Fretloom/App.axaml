@@ -1,0 +1,49 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Fretloom.App"
+             RequestedThemeVariant="Light">
+    <Application.Resources>
+        <Color x:Key="SystemAccentColor">#C56D2F</Color>
+        <Color x:Key="SystemAccentColorDark1">#A85521</Color>
+        <Color x:Key="SystemAccentColorLight1">#E8914A</Color>
+    </Application.Resources>
+    <Application.Styles>
+        <FluentTheme />
+        <Style Selector="ComboBox">
+            <Setter Property="Background" Value="#FFFDF8" />
+            <Setter Property="Foreground" Value="#182B22" />
+            <Setter Property="BorderBrush" Value="#C8BFAB" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="10,6" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="ComboBox:pointerover /template/ Border#Background">
+            <Setter Property="Background" Value="#FFFDF8" />
+            <Setter Property="BorderBrush" Value="#8A958B" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="Background" Value="#FFFDF8" />
+            <Setter Property="Foreground" Value="#182B22" />
+            <Setter Property="BorderBrush" Value="#C8BFAB" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="MinHeight" Value="38" />
+            <Setter Property="Padding" Value="11,7" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="Slider">
+            <Setter Property="Foreground" Value="#C56D2F" />
+        </Style>
+        <!-- Keep each button's custom background/foreground when hovered or pressed. -->
+        <Style Selector="Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+            <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{Binding $parent[Button].Background}" />
+            <Setter Property="BorderBrush" Value="{Binding $parent[Button].BorderBrush}" />
+            <Setter Property="Foreground" Value="{Binding $parent[Button].Foreground}" />
+        </Style>
+    </Application.Styles>
+</Application>
