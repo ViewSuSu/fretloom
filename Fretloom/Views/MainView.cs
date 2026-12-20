@@ -214,11 +214,14 @@ public sealed class MainView : UserControl
         AddGroup("练习室",
             CreateSideLink("今日练习", "home", "/", path => path == "/"),
             CreateSideLink("指板地图", "guitar", "/atlas", path => path.StartsWith("/atlas", StringComparison.Ordinal)),
+            CreateSideLink("CAGED 记忆", "map", "/caged", path => path.StartsWith("/caged", StringComparison.Ordinal)),
+            CreateSideLink("乐句工坊", "music", "/licks", path => path.StartsWith("/licks", StringComparison.Ordinal)),
             CreateSideLink("练习曲库", "library", "/library", path => path.StartsWith("/library", StringComparison.Ordinal) || path.StartsWith("/practice", StringComparison.Ordinal)),
             CreateSideLink("进阶路径", "map", "/plan", path => path.StartsWith("/plan", StringComparison.Ordinal)));
         AddGroup("工具箱",
             CreateSideLink("节奏工坊", "metronome", "/rhythm", path => path.StartsWith("/rhythm", StringComparison.Ordinal)),
             CreateSideLink("耳力训练", "headphones", "/ear", path => path.StartsWith("/ear", StringComparison.Ordinal)),
+            CreateSideLink("转调练习", "compass", "/transpose", path => path.StartsWith("/transpose", StringComparison.Ordinal)),
             CreateSideLink("和弦词典", "chords", "/chords", path => path.StartsWith("/chords", StringComparison.Ordinal)));
         AddGroup("我的",
             CreateSideLink("学习档案", "user", "/profile", path => path.StartsWith("/profile", StringComparison.Ordinal)));
@@ -361,9 +364,9 @@ public sealed class MainView : UserControl
         var items = new (string Label, string Icon, string Route, Func<string, bool> Match)[]
         {
             ("今日", "home", "/", path => path == "/"),
-            ("指板", "guitar", "/atlas", path => path.StartsWith("/atlas", StringComparison.Ordinal)),
-            ("曲库", "library", "/library", path => path.StartsWith("/library", StringComparison.Ordinal) || path.StartsWith("/practice", StringComparison.Ordinal)),
-            ("工具", "chords", "/toolbox", path => path.StartsWith("/toolbox", StringComparison.Ordinal) || path.StartsWith("/rhythm", StringComparison.Ordinal) || path.StartsWith("/ear", StringComparison.Ordinal) || path.StartsWith("/chords", StringComparison.Ordinal)),
+            ("指板", "guitar", "/atlas", path => path.StartsWith("/atlas", StringComparison.Ordinal) || path.StartsWith("/caged", StringComparison.Ordinal)),
+            ("曲库", "library", "/library", path => path.StartsWith("/library", StringComparison.Ordinal) || path.StartsWith("/practice", StringComparison.Ordinal) || path.StartsWith("/licks", StringComparison.Ordinal)),
+            ("工具", "chords", "/toolbox", path => path.StartsWith("/toolbox", StringComparison.Ordinal) || path.StartsWith("/rhythm", StringComparison.Ordinal) || path.StartsWith("/ear", StringComparison.Ordinal) || path.StartsWith("/chords", StringComparison.Ordinal) || path.StartsWith("/transpose", StringComparison.Ordinal)),
             ("我的", "user", "/profile", path => path.StartsWith("/profile", StringComparison.Ordinal)),
         };
         for (var index = 0; index < items.Length; index += 1)

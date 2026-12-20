@@ -79,6 +79,9 @@ def main():
     user32.SetCursorPos(px, py)
     time.sleep(0.1)
     user32.mouse_event(0x0002, 0, 0, 0, 0)
+    # Hold the button briefly: custom controls read IsLeftButtonPressed on
+    # PointerPressed, and an instantaneous down+up can be coalesced to a release.
+    time.sleep(0.09)
     user32.mouse_event(0x0004, 0, 0, 0, 0)
     print(f"clicked ({px}, {py}) from ({x}, {y}) in {sw}x{sh}")
 

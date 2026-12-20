@@ -10,10 +10,10 @@ Fretloom.slnx
 │   ├── Models.cs           ScaleId / TuningId / Exercise / ChordDef / PlanItem ...
 │   ├── MusicTheory.cs      音阶、调弦、指板音、寻位、拍号、格式化
 │   ├── DateHelpers.cs      日期键、近 N 天、连续/最长打卡、问候语
-│   ├── Data/               9 首练习、21 个和弦 + CAGED、4 阶段 12 任务
+│   ├── Data/               18 首练习 + 12 句分风格乐句、21 个和弦 + CAGED、4 阶段 12 任务
 │   ├── State/AppState.cs   AppStore：本地 JSON 状态与所有记录操作
 │   └── Audio/              AudioClip / WavEncoder / GuitarSynth / IAudioBackend
-├── Fretloom.Core.Tests/    xUnit：227 个用例
+├── Fretloom.Core.Tests/    xUnit：238 个用例
 ├── Fretloom/               共享 Avalonia UI 库（net10.0）
 │   ├── App.axaml(.cs)      应用与全局 Fluent 主题微调
 │   ├── Theme.cs            Palette、字体、Ui 布局与组件帮助方法
@@ -29,7 +29,7 @@ Fretloom.slnx
 └── .github/workflows/      ci.yml / release.yml / pages.yml
 ```
 
-依赖方向严格单向：`Fretloom.Core` 不引用 Avalonia；平台入口只引用 `Fretloom`（进而引用 `Core`）。领域逻辑与数据不依赖平台，因此 227 个测试可在 Linux / Windows runner 上快速运行。
+依赖方向严格单向：`Fretloom.Core` 不引用 Avalonia；平台入口只引用 `Fretloom`（进而引用 `Core`）。领域逻辑与数据不依赖平台，因此 238 个测试可在 Linux / Windows runner 上快速运行。
 
 ## 2. UI 层
 
@@ -70,7 +70,7 @@ Fretloom.slnx
 
 | 控件 | 说明 |
 | --- | --- |
-| `FretboardControl` | 0–12 品指板，支持音名/级数/音程标签、把位范围、外音淡化、悬停与点击；寻音模式下隐藏答案，答对绿、答错红并揭晓全部位置。 |
+| `FretboardControl` | 0–15 品指板（`FretCount` 可调），支持音名/级数/音程标签、把位范围、外音淡化、悬停与点击；实现 `ICustomHitTest` 以便自绘格子接收指针；寻音模式下隐藏答案，答对绿、答错红并揭晓全部位置。 |
 | `TabViewControl` | 六线谱：节奏符干/符梁、泛音〈12〉、和弦标记、循环片段底色、播放头、当前音高亮；横向滚动。 |
 | `ChordDiagramControl` | 和弦图：低 E 在左、高 e 在右，根音琥珀、横按、空弦 ○、闷音 ×、手指编号。 |
 | `FocusFretboardControl` | 练习室右侧的小指板，显示当前音与手指。 |
@@ -85,12 +85,12 @@ Fretloom.slnx
 | --- | --- | --- |
 | `/` | `DashboardPage` | 今日三件事、目标环、近 7 天柱图、推荐与最近练习 |
 | `/atlas` | `AtlasPage` | 音阶/根音/调弦探索、听音阶、寻音挑战；`RecordAtlasRound` |
-| `/library` | `LibraryPage` | 9 首练习筛选/搜索、已练与最佳 BPM |
-| `/practice/{id}` | `PracticePage` + `PracticePlayback` | 六线谱、跟练、变速循环、结果；`RecordExercise` |
+| `/library` | `LibraryPage` | 18 首练习筛选/搜索、已练与最佳 BPM |\n| `/caged` | `CagedPage` + `CagedMapControl` | CAGED 五型地图、单型例练、认形状/记位置自测；`RecordCagedRound` |\n| `/licks` | `LicksPage` | 12 句分风格乐句（6 种风格），示听/跟练/转调入口；`LickLibrary` |\n| `/transpose` | `TransposePage` | 转调 5 题、原调/转调 TAB 对照与听辨；`RecordTransposeRound` |
+| `/practice/{id}` | `PracticePage` + `PracticePlayback` | 18 首练习 + 12 句乐句的六线谱、跟练、变速循环、结果；`RecordExercise` |
 | `/toolbox` | `ToolboxPage` | 三工具入口与三套组合练习 |
 | `/rhythm` | `RhythmPage` | 节拍器；`RecordRhythm` |
 | `/ear` | `EarPage` | 三种听辨模式；`RecordEarRound` |
-| `/chords` | `ChordsPage` | 21 个和弦、CAGED、试听 |
+| `/chords` | `ChordsPage` | 21 个和弦、逐弦指法、试听；CAGED 入口指向 `/caged` |
 | `/plan` | `PlanPage` | 4 阶段 12 任务；`TogglePlanItem` |
 | `/profile` | `ProfilePage` | 统计、目标、音量、导入导出、重置 |
 

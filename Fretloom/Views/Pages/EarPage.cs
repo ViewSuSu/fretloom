@@ -48,9 +48,6 @@ public sealed class EarPage : UserControl
         string PromptTitle,
         string PromptDesc,
         string ListenLabel,
-        string GuideTitle,
-        string[] GuideSteps,
-        (string Title, string Body)[] Tips,
         string Icon);
 
     private static readonly ModeInfo[] Modes =
@@ -58,47 +55,14 @@ public sealed class EarPage : UserControl
         new(
             "interval", "音程听辨", "Interval", "两个音之间的距离",
             "这两个音，相距多远？", "先听根音，再听目标音，判断它们之间的音程。", "根音 → 目标音",
-            "先听根音，再听目标音",
-            [
-                "先听根音，记住它所在的高度。",
-                "再听目标音，试着把两音之间的距离哼出来。",
-                "从低到高：小二度一路到纯八度；别数半音，先听“颜色”。",
-            ],
-            [
-                ("先听根音，再听目标音", "根音是锚点。目标音离它越远，张力越明显。"),
-                ("不要猜，先哼出来", "把两个音连起来哼一遍，距离会从“感觉”变成答案。"),
-                ("答错时，再听一次", "对比正确答案与自己的选择，耳朵会记得更牢。"),
-            ],
             "activity"),
         new(
             "note", "听音辨名", "Note", "C 大调里的七个音名",
             "你听到的是哪个音？", "先听参照音 C，再听目标音，从 C D E F G A B 中选出它的音名。", "参照音 C → 目标音",
-            "用 C 大调给声音定位",
-            [
-                "先听参照音 C4，把它当作“家”。",
-                "再听目标音，判断它是 C D E F G A B 中的哪一个。",
-                "目标音在 C4–C5 之间；如果答案是 C，会以高八度 C5 出现，避免和参照音太近。",
-            ],
-            [
-                ("先听参照音 C", "每次播放都会先响 C4，用它在心里校准音高。"),
-                ("不要猜，先哼出来", "哼出目标音，再对照 C 大调音阶，看它站在哪个音名上。"),
-                ("用熟悉的歌帮忙", "C 到 G 是《小星星》的开头；把音程当路标，比死记更快。"),
-            ],
             "music"),
         new(
             "degree", "音阶度数", "Degree", "在 C 大调里听出 1–7 级",
             "它是 C 大调的第几级？", "先听主音 C（第 1 级），再听目标音，判断它落在 C 大调的哪一级。", "主音 C → 目标音",
-            "在 C 大调里找到它的位置",
-            [
-                "先听主音 C（第 1 级），把它当作“家”。",
-                "再听目标音，判断它离主音有多远：2 级是全音，3 级是大三度……",
-                "1–7 级对应 Do Re Mi Fa Sol La Si，目标音在 C4–B4 之间。",
-            ],
-            [
-                ("先听主音 C", "主音是家的位置。目标音落在哪里，级数就在哪里。"),
-                ("不要猜，先哼出来", "把目标音和主音连起来哼，感受它落在音阶的哪一级。"),
-                ("用级数唱歌", "Do-Re-Mi 的阶梯就是 1–7 级，唱出来比数出来更快。"),
-            ],
             "list"),
     ];
 
@@ -179,7 +143,7 @@ public sealed class EarPage : UserControl
     private TextBlock _stageHint = null!;
     private ContentControl _optionsHost = null!;
     private ContentControl _feedbackHost = null!;
-    private AdaptiveGrid _asideHost = null!;
+    private TextBlock _statsText = null!;
     private Button? _nextButton;
 
     public EarPage(AppServices services)
@@ -217,21 +181,26 @@ public sealed class EarPage : UserControl
         var header = Ui.PageTitle(
             "耳力训练 · EAR LAB",
             "让耳朵，先于手指找到音。",
-            "不靠猜。先听根音，再听目标音，把两音之间的距离、音名与级数，一点一点听成直觉。每轮十题，慢慢来。");
+            "每轮十题。先听根音，再听目标音，把音程、音名与级数慢慢听成直觉。");
 
         var best = CreateBadge("trophy", "本模式最佳 —", "sage");
         _bestBadgeText = best.Text;
         AutomationProperties.SetAutomationId(best.Badge, "ear-best");
-        var badges = new FlowPanel
+
+        _statsText = Ui.T("累计 0 轮 · 最佳正确率 —", 10.5, Palette.Muted, wrap: false);
+        _statsText.VerticalAlignment = VerticalAlignment.Center;
+        _statsText.HorizontalAlignment = HorizontalAlignment.Right;
+        AutomationProperties.SetAutomationId(_statsText, "ear-stats");
+
+        var metaRow = new Grid
         {
-            HorizontalSpacing = 8,
-            VerticalSpacing = 6,
-            Children =
-            {
-                best.Badge,
-                Ui.BadgeWithIcon("10 题 · 约 3 分钟", "headphones", "amber"),
-            },
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+            ColumnSpacing = 10,
         };
+        Grid.SetColumn(best.Badge, 0);
+        Grid.SetColumn(_statsText, 2);
+        metaRow.Children.Add(best.Badge);
+        metaRow.Children.Add(_statsText);
 
         _quizCard = BuildQuizCard();
 
@@ -252,20 +221,22 @@ public sealed class EarPage : UserControl
         mainHost.Children.Add(_quizCard);
         mainHost.Children.Add(_resultCard);
 
-        _asideHost = new AdaptiveGrid
+        // One centered column: the header, a quiet meta row, the three mode cards and
+        // the active quiz / result card. MainView supplies the surrounding ScrollViewer.
+        return new StackPanel
         {
-            MinItemWidth = 270,
-            MaxColumns = 2,
-            ColumnSpacing = 14,
-            RowSpacing = 14,
+            Orientation = Orientation.Vertical,
+            Spacing = 14,
+            MaxWidth = 860,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Children =
+            {
+                header,
+                metaRow,
+                BuildModeTabs(),
+                mainHost,
+            },
         };
-
-        var mainColumn = Ui.VStack(14, BuildModeTabs(), mainHost);
-        var layout = new SplitLayout { SideWidth = 320, Gap = 17, Breakpoint = 940 };
-        layout.Children.Add(mainColumn);
-        layout.Children.Add(_asideHost);
-
-        return Ui.VStack(16, header, badges, layout);
     }
 
     private static (Border Badge, TextBlock Text) CreateBadge(string icon, string text, string variant)
@@ -940,7 +911,6 @@ public sealed class EarPage : UserControl
     {
         RefreshModeTabs();
         RefreshQuiz();
-        RefreshAside();
         RefreshHeader();
     }
 
@@ -952,6 +922,8 @@ public sealed class EarPage : UserControl
             ? (int)Math.Round(stat.Correct * 100.0 / stat.Total)
             : (int?)null;
         _bestBadgeText.Text = $"{info.Label}最佳 {(best is null ? "—" : $"{best}%")}";
+        var overallBest = progress.Rounds > 0 ? (int?)Math.Round(progress.BestAccuracy * 100) : null;
+        _statsText.Text = $"累计 {progress.Rounds} 轮 · 最佳正确率 {(overallBest is null ? "—" : $"{overallBest}%")}";
     }
 
     // ------------------------------------------------------------------
@@ -1049,272 +1021,6 @@ public sealed class EarPage : UserControl
         Background = Palette.Brush("#26F7F2E7"),
         HorizontalAlignment = HorizontalAlignment.Stretch,
     };
-
-    // ------------------------------------------------------------------
-    //  Aside cards (rebuilt when the mode or stats change)
-    // ------------------------------------------------------------------
-
-    private void RefreshAside()
-    {
-        var info = CurrentInfo;
-        _asideHost.Children.Clear();
-        _asideHost.Children.Add(BuildGuideCard(info));
-        _asideHost.Children.Add(BuildTipsCard(info));
-        _asideHost.Children.Add(BuildStatsCard(info));
-    }
-
-    private static Control BuildGuideCard(ModeInfo info)
-    {
-        var iconWrap = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(10),
-            Background = Palette.Brush(Palette.ForestSoft),
-            Child = new IconControl(info.Icon, 15, Palette.Forest),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var eyebrow = Ui.Eyebrow("Mode Guide");
-        Grid.SetColumn(eyebrow, 0);
-        Grid.SetColumn(iconWrap, 1);
-        head.Children.Add(eyebrow);
-        head.Children.Add(iconWrap);
-
-        var steps = new StackPanel { Spacing = 8 };
-        for (var i = 0; i < info.GuideSteps.Length; i += 1)
-        {
-            var num = new Border
-            {
-                Width = 20,
-                Height = 20,
-                CornerRadius = new CornerRadius(10),
-                Background = Palette.Brush(Palette.PaperDeep),
-                Child = Ui.T($"0{i + 1}", 8.5, Palette.Muted, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center),
-                VerticalAlignment = VerticalAlignment.Top,
-            };
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
-            Grid.SetColumn(num, 0);
-            var text = Ui.T(info.GuideSteps[i], 11, Palette.InkSoft, lineHeight: 1.65);
-            Grid.SetColumn(text, 1);
-            row.Children.Add(num);
-            row.Children.Add(text);
-            steps.Children.Add(row);
-        }
-
-        var extra = new StackPanel { Spacing = 7 };
-        if (info.Id == "interval")
-        {
-            extra.Children.Add(Ui.T($"本轮音程池 · {MusicTheory.EarIntervalPool.Length} 种", 9.5, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.5));
-            var chips = new FlowPanel { HorizontalSpacing = 5, VerticalSpacing = 5 };
-            foreach (var semitones in MusicTheory.EarIntervalPool)
-            {
-                var interval = MusicTheory.IntervalNames[semitones];
-                var chip = new Border
-                {
-                    Background = Palette.Brush(Palette.PaperSoft),
-                    BorderBrush = Palette.Brush(Palette.Line),
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(8),
-                    Padding = new Thickness(6, 3),
-                    Child = Ui.HStack(4,
-                        Ui.T(interval.Abbr, 9.5, Palette.Ink, FontWeight.Bold, wrap: false),
-                        Ui.T(interval.Cn, 8.5, Palette.Muted, wrap: false)),
-                };
-                chips.Children.Add(chip);
-            }
-            extra.Children.Add(chips);
-        }
-        else
-        {
-            extra.Children.Add(Ui.T("C 大调音阶阶梯", 9.5, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.5));
-            var ladder = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*,*") };
-            for (var i = 0; i < CMajorPcs.Length; i += 1)
-            {
-                var pc = CMajorPcs[i];
-                var cell = Ui.VStack(0,
-                    Ui.T((i + 1).ToString(), 8.5, Palette.Muted, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center),
-                    Ui.T(MusicTheory.PitchNamesSharp[pc], 14, Palette.Ink, FontWeight.SemiBold, display: true, wrap: false, alignment: TextAlignment.Center),
-                    Ui.T(Solfege[i], 8, Palette.MutedLight, wrap: false, alignment: TextAlignment.Center));
-                cell.HorizontalAlignment = HorizontalAlignment.Stretch;
-                foreach (var child in cell.Children) child.HorizontalAlignment = HorizontalAlignment.Center;
-                Grid.SetColumn(cell, i);
-                ladder.Children.Add(cell);
-            }
-            extra.Children.Add(ladder);
-        }
-
-        var body = Ui.VStack(9,
-            head,
-            Ui.Display(info.GuideTitle, 20, lineHeight: 1.28),
-            Ui.T($"{info.TabDesc}。", 11, Palette.Muted, lineHeight: 1.6),
-            steps,
-            Ui.Divider(2, 0),
-            extra);
-        return Ui.Card(body, padding: 18, radius: 22);
-    }
-
-    private static Control BuildTipsCard(ModeInfo info)
-    {
-        var iconWrap = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(10),
-            Background = Palette.Brush(Palette.AmberSoft),
-            Child = new IconControl("sparkles", 15, Palette.AmberDeep),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var eyebrow = Ui.Eyebrow("Practice Notes");
-        Grid.SetColumn(eyebrow, 0);
-        Grid.SetColumn(iconWrap, 1);
-        head.Children.Add(eyebrow);
-        head.Children.Add(iconWrap);
-
-        var list = new StackPanel { Spacing = 10 };
-        for (var i = 0; i < info.Tips.Length; i += 1)
-        {
-            var tip = info.Tips[i];
-            var num = new Border
-            {
-                Width = 20,
-                Height = 20,
-                CornerRadius = new CornerRadius(10),
-                Background = Palette.Brush(Palette.AmberSoft),
-                Child = Ui.T((i + 1).ToString(), 9, Palette.AmberInk, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center),
-                VerticalAlignment = VerticalAlignment.Top,
-            };
-            var copy = Ui.VStack(1,
-                Ui.T(tip.Title, 11.5, Palette.Ink, FontWeight.Bold, lineHeight: 1.5),
-                Ui.T(tip.Body, 10.5, Palette.Muted, lineHeight: 1.65));
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
-            Grid.SetColumn(num, 0);
-            Grid.SetColumn(copy, 1);
-            row.Children.Add(num);
-            row.Children.Add(copy);
-            list.Children.Add(row);
-        }
-
-        var body = Ui.VStack(9, head, Ui.Display("给耳朵的三个小提示", 20, lineHeight: 1.28), list);
-        return Ui.Card(body, padding: 18, radius: 22);
-    }
-
-    private Control BuildStatsCard(ModeInfo info)
-    {
-        var progress = _services.State.EarProgress;
-        var overall = progress.TotalQuestions > 0
-            ? (int?)Math.Round(progress.TotalCorrect * 100.0 / progress.TotalQuestions)
-            : null;
-        var best = progress.Rounds > 0 ? (int?)Math.Round(progress.BestAccuracy * 100) : null;
-        progress.ByMode.TryGetValue(_mode, out var mine);
-        var mineAccuracy = mine is { Total: > 0 } ? (int?)Math.Round(mine.Correct * 100.0 / mine.Total) : null;
-
-        var iconWrap = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(10),
-            Background = Palette.Brush(Palette.Sage),
-            Child = new IconControl("target", 15, Palette.SageDeep),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var eyebrow = Ui.Eyebrow("Ear Archive");
-        Grid.SetColumn(eyebrow, 0);
-        Grid.SetColumn(iconWrap, 1);
-        head.Children.Add(eyebrow);
-        head.Children.Add(iconWrap);
-
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*"),
-            RowDefinitions = new RowDefinitions("Auto,Auto"),
-            ColumnSpacing = 8,
-            RowSpacing = 8,
-        };
-        var cells = new (string Label, string Value, string Unit)[]
-        {
-            ("累计轮数", progress.Rounds.ToString(), "轮"),
-            ("最佳正确率", best is null ? "—" : best.Value.ToString(), best is null ? "" : "%"),
-            ("累计答对", progress.TotalCorrect.ToString(), $"/ {progress.TotalQuestions}"),
-            ("综合正确率", overall is null ? "—" : overall.Value.ToString(), overall is null ? "" : "%"),
-        };
-        for (var i = 0; i < cells.Length; i += 1)
-        {
-            var cell = cells[i];
-            var valueRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
-            valueRow.Children.Add(Ui.Display(cell.Value, 21, Palette.Ink, lineHeight: 1.1));
-            if (cell.Unit.Length > 0)
-            {
-                var unit = Ui.T(cell.Unit, 9.5, Palette.Muted, FontWeight.Bold, wrap: false);
-                unit.VerticalAlignment = VerticalAlignment.Bottom;
-                unit.Margin = new Thickness(0, 0, 0, 2);
-                valueRow.Children.Add(unit);
-            }
-            var box = new Border
-            {
-                Background = Palette.Brush(Palette.PaperSoft),
-                CornerRadius = new CornerRadius(12),
-                Padding = new Thickness(10, 8),
-                Child = Ui.VStack(1, Ui.T(cell.Label, 9.5, Palette.Muted, FontWeight.Bold, wrap: false), valueRow),
-            };
-            Grid.SetRow(box, i / 2);
-            Grid.SetColumn(box, i % 2);
-            grid.Children.Add(box);
-        }
-
-        // Current-mode accuracy block.
-        var modeIcon = new IconControl(info.Icon, 13, Palette.InkSoft);
-        var modeName = Ui.HStack(5, modeIcon, Ui.T(info.Label, 11, Palette.Ink, FontWeight.Bold, wrap: false));
-        var modeRounds = Ui.T(mine is null ? "尚未挑战" : $"{mine.Rounds} 轮", 9.5, Palette.Muted, FontWeight.SemiBold, wrap: false);
-        var modeHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(modeName, 0);
-        Grid.SetColumn(modeRounds, 1);
-        modeHead.Children.Add(modeName);
-        modeHead.Children.Add(modeRounds);
-
-        var modeBar = new LineProgress((mineAccuracy ?? 0) / 100.0, Palette.Amber, Palette.PaperDeep, 5);
-        var modeFoot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 8 };
-        var footLabel = Ui.T("本模式正确率", 9.5, Palette.Muted, wrap: false);
-        var footAccuracy = Ui.T(mineAccuracy is null ? "—" : $"{mineAccuracy}%", 11.5, Palette.Ink, FontWeight.Bold, wrap: false);
-        var footFraction = Ui.T(mine is null ? "0 / 0" : $"{mine.Correct} / {mine.Total}", 9.5, Palette.MutedLight, FontWeight.SemiBold, wrap: false);
-        Grid.SetColumn(footLabel, 0);
-        Grid.SetColumn(footAccuracy, 1);
-        Grid.SetColumn(footFraction, 2);
-        modeFoot.Children.Add(footLabel);
-        modeFoot.Children.Add(footAccuracy);
-        modeFoot.Children.Add(footFraction);
-
-        var modeBlock = new Border
-        {
-            Background = Palette.Brush(Palette.PaperSoft),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(11, 9),
-            Child = Ui.VStack(6, modeHead, modeBar, modeFoot),
-        };
-
-        var emptyNote = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 6 };
-        var spark = new IconControl("sparkles", 12, Palette.AmberDeep);
-        spark.VerticalAlignment = VerticalAlignment.Top;
-        spark.Margin = new Thickness(0, 2, 0, 0);
-        Grid.SetColumn(spark, 0);
-        var noteText = Ui.T(
-            progress.Rounds == 0
-                ? "完成第一轮 10 题，这里就会留下你的耳力曲线。"
-                : "每完成一轮 10 题，会自动记入你的练习档案。",
-            10,
-            Palette.Muted,
-            lineHeight: 1.6);
-        Grid.SetColumn(noteText, 1);
-        emptyNote.Children.Add(spark);
-        emptyNote.Children.Add(noteText);
-
-        var body = Ui.VStack(9, head, Ui.Display("练习档案", 20, lineHeight: 1.28), grid, modeBlock, emptyNote);
-        var card = Ui.Card(body, padding: 18, radius: 22);
-        AutomationProperties.SetAutomationId(card, "ear-stats");
-        return card;
-    }
 
     // ------------------------------------------------------------------
     //  Question generation (same rules as the prototype)

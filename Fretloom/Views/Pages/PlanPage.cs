@@ -69,7 +69,6 @@ public sealed class PlanPage : UserControl
             "一步一阶段，走成自己的路。",
             "每个阶段三个小任务，点左侧方框可手动勾选或取消。"));
         _root.Children.Add(BuildStageGrid(state));
-        _root.Children.Add(BuildFooter());
     }
 
     // ---------------------------------------------------------------- overview

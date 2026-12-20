@@ -10,6 +10,8 @@ public enum SessionType
     Atlas,
     Ear,
     Rhythm,
+    Caged,
+    Transpose,
     Chord,
     Plan,
 }
@@ -89,6 +91,23 @@ public sealed class RhythmProgress
     public int BestBpm { get; set; }
 }
 
+public sealed class CagedProgress
+{
+    public int Rounds { get; set; }
+    public int TotalQuestions { get; set; }
+    public int TotalCorrect { get; set; }
+    public int BestScore { get; set; }
+    public int BestStreak { get; set; }
+}
+
+public sealed class TransposeProgress
+{
+    public int Rounds { get; set; }
+    public int TotalQuestions { get; set; }
+    public int TotalCorrect { get; set; }
+    public int BestStreak { get; set; }
+}
+
 public sealed class AppState
 {
     public int Version { get; set; } = 1;
@@ -100,6 +119,8 @@ public sealed class AppState
     public EarProgress EarProgress { get; set; } = new();
     public Dictionary<string, bool> PlanProgress { get; set; } = new();
     public RhythmProgress RhythmProgress { get; set; } = new();
+    public CagedProgress CagedProgress { get; set; } = new();
+    public TransposeProgress TransposeProgress { get; set; } = new();
     public string? LastExerciseId { get; set; }
 
     public static AppState CreateInitial() => new()
@@ -185,6 +206,8 @@ public sealed class AppStore
         state.EarProgress.ByMode ??= new Dictionary<string, EarModeStat>();
         state.PlanProgress ??= new Dictionary<string, bool>();
         state.RhythmProgress ??= new RhythmProgress();
+        state.CagedProgress ??= new CagedProgress();
+        state.TransposeProgress ??= new TransposeProgress();
         state.Profile.DailyGoalMin = Math.Clamp(state.Profile.DailyGoalMin, 5, 120);
         state.Profile.Name = string.IsNullOrWhiteSpace(state.Profile.Name) ? "琴友" : state.Profile.Name.Trim();
         state.Settings.Volume = Math.Clamp(state.Settings.Volume, 0, 1);
@@ -351,6 +374,52 @@ public sealed class AppStore
             $"ear-{mode}",
             correct,
             accuracy,
+            $"{correct}/{total} 正确");
+        Commit(draft);
+        return session;
+    }
+
+    public PracticeSession RecordCagedRound(int correct, int total, double seconds, int bestStreak, string mode)
+    {
+        var draft = Clone(State);
+        total = Math.Max(0, total);
+        correct = Math.Clamp(correct, 0, total);
+        draft.CagedProgress.Rounds += 1;
+        draft.CagedProgress.TotalQuestions += total;
+        draft.CagedProgress.TotalCorrect += correct;
+        draft.CagedProgress.BestScore = Math.Max(draft.CagedProgress.BestScore, correct);
+        draft.CagedProgress.BestStreak = Math.Max(draft.CagedProgress.BestStreak, bestStreak);
+        var title = mode == "position" ? "CAGED 记忆 · 记位置" : "CAGED 记忆 · 认形状";
+        var session = AddSession(
+            draft,
+            SessionType.Caged,
+            title,
+            Math.Max(8, seconds),
+            $"caged-{mode}",
+            correct,
+            total > 0 ? (double)correct / total : 0,
+            $"{correct}/{total} 正确");
+        Commit(draft);
+        return session;
+    }
+
+    public PracticeSession RecordTransposeRound(int correct, int total, double seconds, int bestStreak)
+    {
+        var draft = Clone(State);
+        total = Math.Max(0, total);
+        correct = Math.Clamp(correct, 0, total);
+        draft.TransposeProgress.Rounds += 1;
+        draft.TransposeProgress.TotalQuestions += total;
+        draft.TransposeProgress.TotalCorrect += correct;
+        draft.TransposeProgress.BestStreak = Math.Max(draft.TransposeProgress.BestStreak, bestStreak);
+        var session = AddSession(
+            draft,
+            SessionType.Transpose,
+            "转调练习",
+            Math.Max(8, seconds),
+            "transpose",
+            correct,
+            total > 0 ? (double)correct / total : 0,
             $"{correct}/{total} 正确");
         Commit(draft);
         return session;

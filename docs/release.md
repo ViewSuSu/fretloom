@@ -10,7 +10,7 @@ git push origin v1.0.0
         │
         ▼
 release.yml
-  test (ubuntu) ── 227 个核心测试
+  test (ubuntu) ── 238 个核心测试
       ├── windows (windows-latest)  → Fretloom-windows-x64.zip
       ├── linux   (ubuntu-latest)   → Fretloom-linux-x64.tar.gz
       ├── macos   (macos-15)        → Fretloom-macos-arm64.zip + Fretloom-macos-x64.zip

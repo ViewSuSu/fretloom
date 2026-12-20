@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
-using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -15,14 +14,13 @@ using Fretloom.Services;
 namespace Fretloom.Views.Pages;
 
 /// <summary>
-/// 和弦词典：21 个常用和弦 + CAGED 五型。左侧（宽屏为三栏）内联详情卡代替弹窗，
-/// 默认选中 C；筛选/搜索后若当前和弦不在结果里会自动选第一个结果。
+/// 和弦词典：21 个常用和弦。宽屏三栏的内联详情卡代替弹窗，默认选中 C；
+/// 筛选/搜索后若当前和弦不在结果里会自动选第一个结果。页尾只保留一个紧凑入口，指向 CAGED 记忆页。
 /// </summary>
 public sealed class ChordsPage : UserControl
 {
     private const string DetailIdleStatus = "扫弦听整体，分解听细节；两种都试一遍。";
     private const string DetailDoneStatus = "听完了？再点一次，或换另一种弹法对比。";
-    private const string CagedIdleStatus = "点击任意形状试听；每个形状都可以整体上下移动。";
 
     private static readonly string[] FingerNames = ["", "食指", "中指", "无名指", "小指"];
     private static readonly string[] FilterKeys = ["all", "open", "barre", "seventh", "color"];
@@ -34,21 +32,17 @@ public sealed class ChordsPage : UserControl
     private readonly AppServices _services;
     private readonly Dictionary<string, Button> _cardButtons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, FilterChip> _filterChips = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, CagedCard> _cagedCards = new(StringComparer.Ordinal);
     private readonly List<ChordDef> _visible = new();
 
     private readonly Border _detailHost = new() { IsVisible = false };
     private readonly Border _gridHost = new();
     private readonly DispatcherTimer _detailTimer = new();
-    private readonly DispatcherTimer _cagedTimer = new();
 
     private AdaptiveGrid? _grid;
-    private AdaptiveGrid? _cagedGrid;
     private TextBox _searchBox = null!;
     private TextBlock _countNumber = null!;
     private TextBlock _countSuffix = null!;
     private TextBlock _countExtra = null!;
-    private TextBlock _cagedStatus = null!;
     private TextBlock? _detailStatus;
     private Button? _prevButton;
     private Button? _nextButton;
@@ -57,11 +51,8 @@ public sealed class ChordsPage : UserControl
     private string _query = string.Empty;
     private string? _selectedId;
     private string? _playingDetail;
-    private string? _playingCaged;
 
     private sealed record FilterChip(Button Button, TextBlock Label, Border CountPill, TextBlock Count);
-
-    private sealed record CagedCard(Button Button, Border PlayPill, IconControl PlayIcon, TextBlock PlayText);
 
     public ChordsPage(AppServices services)
     {
@@ -80,22 +71,13 @@ public sealed class ChordsPage : UserControl
             _playingDetail = null;
             if (_detailStatus is not null) _detailStatus.Text = DetailDoneStatus;
         };
-        _cagedTimer.Tick += (_, _) =>
-        {
-            _cagedTimer.Stop();
-            if (_playingCaged is null) return;
-            _playingCaged = null;
-            RefreshCagedStyles();
-            _cagedStatus.Text = CagedIdleStatus;
-        };
 
         var root = new StackPanel { Orientation = Orientation.Vertical, Spacing = 22 };
         root.Children.Add(BuildHeader());
         root.Children.Add(BuildToolbar());
         root.Children.Add(_detailHost);
-        root.Children.Add(BuildLibrary());
-        root.Children.Add(BuildCagedBand());
-        root.Children.Add(BuildTips());
+        root.Children.Add(_gridHost);
+        root.Children.Add(BuildCagedLink());
         Content = root;
 
         SizeChanged += (_, e) => ApplyGridMetrics(e.NewSize.Width);
@@ -108,7 +90,6 @@ public sealed class ChordsPage : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _detailTimer.Stop();
-        _cagedTimer.Stop();
         _services.StopAudio();
         base.OnDetachedFromVisualTree(e);
     }
@@ -138,70 +119,9 @@ public sealed class ChordsPage : UserControl
         copy.Children.Add(Ui.Eyebrow("和弦词典 · CHORD ATLAS"));
         copy.Children.Add(title);
         copy.Children.Add(Ui.T(
-            "点开一张卡片，先听它扫弦与分解的声音，再看手指该落在哪里。二十一个常用和弦，加上 CAGED 的五种可移动形状，让同一份声音在指板上随处落脚。",
+            "点开一张卡片，听扫弦与分解，再看手指该落在哪里。",
             12.5, Palette.Muted, lineHeight: 1.75, maxWidth: 720));
-
-        var row = new AdaptiveRowPanel { Breakpoint = 900, Gap = 20, SideMaxWidth = 240 };
-        row.Children.Add(copy);
-        row.Children.Add(BuildTuningPlaque());
-        return row;
-    }
-
-    private static Control BuildTuningPlaque()
-    {
-        var strings = new (string Note, double Height)[]
-        {
-            ("E", 30), ("A", 27), ("D", 24), ("G", 22), ("B", 20), ("e", 18),
-        };
-
-        var stringsGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*,*,*,*"), Height = 44 };
-        for (var index = 0; index < strings.Length; index += 1)
-        {
-            var column = new StackPanel
-            {
-                Orientation = Orientation.Vertical,
-                Spacing = 4,
-                VerticalAlignment = VerticalAlignment.Bottom,
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            column.Children.Add(new Border
-            {
-                Width = index == 0 ? 2 : 1,
-                Height = strings[index].Height,
-                CornerRadius = new CornerRadius(2),
-                Background = Draw.Alpha(Palette.Cream, (byte)(index == strings.Length - 1 ? 120 : 165)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            });
-            column.Children.Add(Ui.T(strings[index].Note, 10, "#C4D0C7", FontWeight.Bold, wrap: false));
-            Grid.SetColumn(column, index);
-            stringsGrid.Children.Add(column);
-        }
-
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        head.Children.Add(Ui.T("STANDARD TUNING", 8.5, Palette.OnDarkMuted, FontWeight.Bold, wrap: false, letterSpacing: 1.2));
-        var range = Ui.T("6 → 1", 8.5, Palette.OnDarkMuted, FontWeight.Bold, wrap: false);
-        range.HorizontalAlignment = HorizontalAlignment.Right;
-        Grid.SetColumn(range, 1);
-        head.Children.Add(range);
-
-        var content = new StackPanel { Orientation = Orientation.Vertical, Spacing = 7 };
-        content.Children.Add(head);
-        content.Children.Add(stringsGrid);
-        content.Children.Add(new Border { Height = 1, Background = Draw.Alpha(Palette.Cream, 28) });
-        content.Children.Add(Ui.T("标准调弦 · 低音 E 到高音 e", 9.5, Palette.OnDarkFaint, wrap: false));
-
-        return new Border
-        {
-            Width = 214,
-            Background = Gradient("#1D4434", "#143125"),
-            BorderBrush = Draw.Alpha(Palette.Cream, 28),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(20),
-            Padding = new Thickness(15, 12, 15, 10),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Child = content,
-        };
+        return copy;
     }
 
     // ---------------------------------------------------------------------
@@ -309,9 +229,13 @@ public sealed class ChordsPage : UserControl
         };
         searchWrap.Children.Add(searchIcon);
 
-        var top = new AdaptiveRowPanel { Breakpoint = 800, Gap = 12, SideMaxWidth = 300 };
-        top.Children.Add(filters);
-        top.Children.Add(searchWrap);
+        var top = new SplitLayout
+        {
+            SideWidth = 300,
+            Gap = 12,
+            Breakpoint = 800,
+            Children = { filters, searchWrap },
+        };
 
         _countNumber = Ui.T("0", 19, Palette.Ink, FontWeight.Medium, display: true, wrap: false, lineHeight: 1.2);
         _countSuffix = Ui.T($"/ {ChordLibrary.All.Count} 个和弦", 12, Palette.Muted, wrap: false);
@@ -319,20 +243,10 @@ public sealed class ChordsPage : UserControl
         var countRow = Ui.HStack(4, _countNumber, _countSuffix, _countExtra);
         AutomationProperties.SetAutomationId(countRow, "chord-count");
 
-        var hint = Ui.HStack(5,
-            new IconControl("volume", 13, Palette.AmberDeep),
-            Ui.T("点开卡片，扫弦、分解都能听", 10.5, Palette.MutedLight, wrap: false));
-        hint.HorizontalAlignment = HorizontalAlignment.Right;
-
-        var meta = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-        meta.Children.Add(countRow);
-        Grid.SetColumn(hint, 1);
-        meta.Children.Add(hint);
-
         var body = new StackPanel { Orientation = Orientation.Vertical, Spacing = 10 };
         body.Children.Add(top);
         body.Children.Add(Ui.Divider());
-        body.Children.Add(meta);
+        body.Children.Add(countRow);
         return Ui.Card(body, padding: 13, radius: 22);
     }
 
@@ -440,45 +354,6 @@ public sealed class ChordsPage : UserControl
                 _grid.InvalidateMeasure();
             }
         }
-
-        if (_cagedGrid is not null)
-        {
-            var (minItemWidth, maxColumns) = width < 520 ? (140.0, 2) : width < 1000 ? (170.0, 3) : (150.0, 5);
-            if (Math.Abs(_cagedGrid.MinItemWidth - minItemWidth) > 0.01 || _cagedGrid.MaxColumns != maxColumns)
-            {
-                _cagedGrid.MinItemWidth = minItemWidth;
-                _cagedGrid.MaxColumns = maxColumns;
-                _cagedGrid.InvalidateMeasure();
-            }
-        }
-    }
-
-    private Control BuildLibrary()
-    {
-        var head = new AdaptiveRowPanel { Breakpoint = 760, Gap = 12, SideMaxWidth = 220 };
-        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4 };
-        copy.Children.Add(Ui.Eyebrow("CHORD COLLECTION"));
-        copy.Children.Add(Ui.Display("从开放把位，到色彩和弦", 24, lineHeight: 1.22));
-        copy.Children.Add(Ui.T("每一张卡片都能点开：听两种弹法，看逐弦指法。", 11.5, Palette.Muted, lineHeight: 1.6));
-        head.Children.Add(copy);
-        head.Children.Add(new Border
-        {
-            Background = Palette.Brush(Palette.Surface),
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(10, 6),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
-            Child = Ui.HStack(6,
-                new IconControl("guitar", 14, Palette.AmberDeep),
-                Ui.T("标准调弦 · 6 弦在左", 10.5, Palette.Muted, FontWeight.SemiBold, wrap: false)),
-        });
-
-        var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 12 };
-        stack.Children.Add(head);
-        stack.Children.Add(_gridHost);
-        return stack;
     }
 
     private void RebuildGrid()
@@ -1090,7 +965,6 @@ public sealed class ChordsPage : UserControl
         if (chord is null) return;
 
         var arpeggio = mode == "arpeggio";
-        StopCagedState();
         StopDetailState();
 
         var clip = _services.Synth.RenderChord(ChordMidis(chord.Frets), arpeggio);
@@ -1109,23 +983,6 @@ public sealed class ChordsPage : UserControl
         _detailTimer.Start();
     }
 
-    private void PlayCaged(CagedShape shape)
-    {
-        StopDetailState();
-        StopCagedState();
-
-        var clip = _services.Synth.RenderChord(ChordMidis(shape.Frets), false);
-        _services.StopAudio();
-        _services.PlayClip(clip);
-
-        _playingCaged = shape.Id;
-        RefreshCagedStyles();
-        _cagedStatus.Text = $"正在试听：{shape.Shape} · {shape.Position}";
-        _cagedTimer.Stop();
-        _cagedTimer.Interval = TimeSpan.FromSeconds(Math.Max(0.6, clip.DurationSeconds + 0.15));
-        _cagedTimer.Start();
-    }
-
     private void StopDetailState()
     {
         _detailTimer.Stop();
@@ -1134,397 +991,50 @@ public sealed class ChordsPage : UserControl
         if (_detailStatus is not null) _detailStatus.Text = DetailIdleStatus;
     }
 
-    private void StopCagedState()
-    {
-        _cagedTimer.Stop();
-        if (_playingCaged is null) return;
-        _playingCaged = null;
-        RefreshCagedStyles();
-        _cagedStatus.Text = CagedIdleStatus;
-    }
-
     private void StopAllPlayback()
     {
         _services.StopAudio();
-        StopCagedState();
         StopDetailState();
     }
 
     // ---------------------------------------------------------------------
-    //  CAGED band
+    //  CAGED entry strip (the five shapes now live on /caged)
     // ---------------------------------------------------------------------
 
-    private Control BuildCagedBand()
+    private Control BuildCagedLink()
     {
-        var layer = new Grid();
-        layer.Children.Add(new Ellipse
-        {
-            Width = 380,
-            Height = 380,
-            Fill = Draw.Alpha(Palette.Amber, 26),
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, -220, -120, 0),
-            IsHitTestVisible = false,
-        });
-        layer.Children.Add(new WatermarkControl { Text = "CAGED", FontSize = 150, OffsetRight = -12, OffsetBottom = -34, OpacityValue = 0.04 });
-
-        // Header: copy + the three chord tones C / E / G.
-        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 6 };
-        copy.Children.Add(Ui.Eyebrow("CAGED SYSTEM · 可移动的形状", Palette.OnDarkMuted));
-        var title = new TextBlock
-        {
-            FontFamily = AppTheme.Display,
-            FontSize = 34,
-            FontWeight = FontWeight.Medium,
-            LineHeight = 34 * 1.12,
-            TextWrapping = TextWrapping.Wrap,
-        };
-        title.Inlines = new InlineCollection
-        {
-            new Run("同一和弦的") { Foreground = Palette.Brush(Palette.Cream) },
-            new Run("五张面孔") { Foreground = Palette.Brush(Palette.Amber), FontStyle = FontStyle.Italic },
-        };
-        AutomationProperties.SetName(title, "同一和弦的五张面孔");
-        copy.Children.Add(title);
+        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4 };
+        copy.Children.Add(Ui.Eyebrow("CAGED SYSTEM", Palette.OnDarkMuted));
+        copy.Children.Add(Ui.Display("同一和弦的五张面孔", 24, Palette.Cream, lineHeight: 1.22));
         copy.Children.Add(Ui.T(
-            "以 C 大三和弦为例，C–A–G–E–D 五种形状沿指板向上排列。它们不是五条要背的公式，而是同一组音在指板上的五次搬家。",
-            12.5, Palette.OnDarkMuted, lineHeight: 1.85, maxWidth: 620));
+            "C → A → G → E → D：把五种可移动形状连成整条琴颈。",
+            11.5, Palette.OnDarkMuted, lineHeight: 1.65, maxWidth: 640));
 
-        var tones = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Bottom, HorizontalAlignment = HorizontalAlignment.Right };
-        tones.Children.Add(ToneCircle("C", "根音", highlight: true));
-        tones.Children.Add(ToneCircle("E", "三音", highlight: false));
-        tones.Children.Add(ToneCircle("G", "五音", highlight: false));
+        var button = Ui.Btn(
+            "进入 CAGED 记忆",
+            "amber",
+            "arrow-right",
+            () => _services.Navigate("/caged"),
+            automationId: "chords-caged-link");
+        AutomationProperties.SetName(button, "进入 CAGED 记忆页");
+        button.VerticalAlignment = VerticalAlignment.Center;
 
-        var header = new AdaptiveRowPanel { Breakpoint = 820, Gap = 16, SideMaxWidth = 190 };
-        header.Children.Add(copy);
-        header.Children.Add(tones);
-
-        // The five shapes.
-        var track = new AdaptiveGrid
+        var layout = new SplitLayout
         {
-            MinItemWidth = 150,
-            MaxColumns = 5,
-            ColumnSpacing = 10,
-            RowSpacing = 10,
-            Margin = new Thickness(0, 4, 0, 0),
+            SideWidth = 204,
+            Gap = 20,
+            Breakpoint = 720,
+            Children = { copy, button },
         };
-        _cagedGrid = track;
-        for (var index = 0; index < ChordLibrary.CagedCMajor.Count; index += 1)
-            track.Children.Add(BuildCagedCard(ChordLibrary.CagedCMajor[index], index));
-
-        // Footnote + status.
-        var noteIcon = new IconControl("sparkles", 14, Palette.Amber) { VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 0, 0) };
-        var noteText = new TextBlock
-        {
-            FontSize = 11.5,
-            FontFamily = AppTheme.Sans,
-            LineHeight = 1.75 * 11.5,
-            TextWrapping = TextWrapping.Wrap,
-        };
-        noteText.Inlines = new InlineCollection
-        {
-            new Run("形状不变，根音换品，和弦就换调。") { Foreground = Palette.Brush(Palette.Cream), FontWeight = FontWeight.Bold },
-            new Run(" C 型整体挪到 2 品，就是 D 大三和弦；E 型挪到 1 品，就是 F 大三和弦。") { Foreground = Palette.Brush(Palette.OnDarkMuted) },
-        };
-        AutomationProperties.SetName(noteText, "形状不变，根音换品，和弦就换调。C 型整体挪到 2 品，就是 D 大三和弦；E 型挪到 1 品，就是 F 大三和弦。");
-        var note = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
-        note.Children.Add(noteIcon);
-        Grid.SetColumn(noteText, 1);
-        note.Children.Add(noteText);
-
-        _cagedStatus = Ui.T(CagedIdleStatus, 10.5, Palette.OnDarkFaint, lineHeight: 1.65);
-        _cagedStatus.HorizontalAlignment = HorizontalAlignment.Right;
-        _cagedStatus.VerticalAlignment = VerticalAlignment.Bottom;
-
-        var foot = new AdaptiveRowPanel { Breakpoint = 820, Gap = 18, SideMaxWidth = 320, Margin = new Thickness(0, 2, 0, 0) };
-        foot.Children.Add(note);
-        foot.Children.Add(_cagedStatus);
-
-        var content = new StackPanel { Orientation = Orientation.Vertical, Spacing = 14 };
-        content.Children.Add(header);
-        content.Children.Add(track);
-        content.Children.Add(Ui.Divider());
-        content.Children.Add(foot);
-        layer.Children.Add(content);
 
         return new Border
         {
             Background = Gradient("#1D4434", "#0F291E"),
             BorderBrush = Draw.Alpha(Palette.Cream, 20),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(26),
-            Padding = new Thickness(24, 26, 24, 22),
-            ClipToBounds = true,
-            Child = layer,
-        };
-    }
-
-    private static Control ToneCircle(string note, string label, bool highlight)
-    {
-        var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
-        stack.Children.Add(new Border
-        {
-            Width = 40,
-            Height = 40,
-            CornerRadius = new CornerRadius(20),
-            Background = highlight ? Palette.Brush(Palette.Amber) : Palette.Brush(Palette.CreamWash),
-            BorderBrush = highlight ? null : Palette.Brush(Palette.CreamWashStrong),
-            BorderThickness = highlight ? new Thickness(0) : new Thickness(1),
-            Child = Ui.T(note, 18, highlight ? Palette.Forest : Palette.Cream, FontWeight.Medium, display: true, wrap: false, alignment: TextAlignment.Center),
-        });
-        stack.Children.Add(Ui.T(label, 9, Palette.OnDarkFaint, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center));
-        return stack;
-    }
-
-    private Button BuildCagedCard(CagedShape shape, int order)
-    {
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        top.Children.Add(Ui.T($"0{order + 1}", 11, Palette.MutedLight, FontWeight.SemiBold, display: true, wrap: false));
-        var position = new Border
-        {
-            Background = Palette.Brush(Palette.InkWash),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(7, 3),
-            Child = Ui.T(shape.Position, 9.5, Palette.InkSoft, FontWeight.Bold, wrap: false),
-        };
-        Grid.SetColumn(position, 1);
-        top.Children.Add(position);
-
-        var diagram = new ChordDiagramControl
-        {
-            Frets = shape.Frets,
-            Fingers = shape.Fingers,
-            Barre = shape.Barre,
-            RootPc = 0,
-            Tuning = TuningId.Standard,
-            ShowFingers = true,
-            DiagramWidth = 106,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 2, 0, 2),
-        };
-
-        var nameStack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 1 };
-        nameStack.Children.Add(Ui.Display(shape.Shape, 21, lineHeight: 1.1));
-        nameStack.Children.Add(Ui.T("C 大三和弦", 9, Palette.Muted, FontWeight.SemiBold, wrap: false));
-
-        var playIcon = new IconControl("play", 11, Palette.Cream, true);
-        var playText = Ui.T("试听", 10, Palette.Cream, FontWeight.Bold, wrap: false);
-        var playPill = new Border
-        {
-            Background = Palette.Brush(Palette.Forest),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(8, 5, 9, 5),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = Ui.HStack(4, playIcon, playText),
-        };
-        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 5 };
-        foot.Children.Add(nameStack);
-        Grid.SetColumn(playPill, 1);
-        foot.Children.Add(playPill);
-
-        var content = new StackPanel { Orientation = Orientation.Vertical, Spacing = 5 };
-        content.Children.Add(top);
-        content.Children.Add(diagram);
-        content.Children.Add(foot);
-
-        var button = new Button
-        {
-            Content = content,
-            Background = Palette.Brush(Palette.Surface),
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(10, 9, 10, 10),
-            HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            VerticalContentAlignment = VerticalAlignment.Stretch,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            VerticalAlignment = VerticalAlignment.Stretch,
-            MinHeight = 0,
-            Cursor = new Cursor(StandardCursorType.Hand),
-        };
-        AutomationProperties.SetAutomationId(button, $"caged-shape-{shape.Id}");
-        AutomationProperties.SetName(button, $"试听 {shape.Shape} C 大三和弦，{shape.Position}");
-
-        button.Click += (_, _) => PlayCaged(shape);
-        button.PointerEntered += (_, _) =>
-        {
-            if (_playingCaged == shape.Id) return;
-            button.Background = Palette.Brush("#FFFBF4");
-            button.BorderBrush = Palette.Brush(Palette.LineStrong);
-            playPill.Background = Palette.Brush(Palette.Amber);
-            playIcon.IconName = "play";
-            playIcon.Filled = false;
-            playIcon.Color = Palette.Forest;
-            playIcon.InvalidateVisual();
-            playText.Foreground = Palette.Brush(Palette.Forest);
-        };
-        button.PointerExited += (_, _) => ApplyCagedStyle(shape.Id);
-
-        _cagedCards[shape.Id] = new CagedCard(button, playPill, playIcon, playText);
-        return button;
-    }
-
-    private void ApplyCagedStyle(string id)
-    {
-        if (!_cagedCards.TryGetValue(id, out var card)) return;
-        var playing = _playingCaged == id;
-        card.Button.Background = Palette.Brush(playing ? "#FFF7EA" : Palette.Surface);
-        card.Button.BorderBrush = Palette.Brush(playing ? Palette.Amber : Palette.Line);
-        card.Button.BorderThickness = new Thickness(playing ? 2 : 1);
-        card.PlayPill.Background = Palette.Brush(playing ? Palette.Amber : Palette.Forest);
-        card.PlayIcon.IconName = playing ? "volume" : "play";
-        card.PlayIcon.Filled = !playing;
-        card.PlayIcon.Color = playing ? Palette.Forest : Palette.Cream;
-        card.PlayIcon.InvalidateVisual();
-        card.PlayText.Text = playing ? "播放中" : "试听";
-        card.PlayText.Foreground = Palette.Brush(playing ? Palette.Forest : Palette.Cream);
-    }
-
-    private void RefreshCagedStyles()
-    {
-        foreach (var id in _cagedCards.Keys) ApplyCagedStyle(id);
-    }
-
-    // ---------------------------------------------------------------------
-    //  Tips
-    // ---------------------------------------------------------------------
-
-    private static Control BuildTips()
-    {
-        var head = new AdaptiveRowPanel { Breakpoint = 700, Gap = 12 };
-        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 4 };
-        copy.Children.Add(Ui.Eyebrow("HOW TO READ"));
-        copy.Children.Add(Ui.Display("指法小贴士", 24, lineHeight: 1.22));
-        head.Children.Add(copy);
-        var intro = Ui.T("看懂一张和弦图，只需要认住四件事。", 11.5, Palette.Muted, lineHeight: 1.6);
-        intro.VerticalAlignment = VerticalAlignment.Bottom;
-        intro.HorizontalAlignment = HorizontalAlignment.Right;
-        head.Children.Add(intro);
-
-        var tips = new (string Title, string Description, string Art)[]
-        {
-            ("琥珀色圆点 = 根音", "和弦以哪个音命名，那个音就涂成琥珀色。它常常不止一个，但都是同一个音名的不同八度。", "root"),
-            ("○ 空弦，× 不弹", "图顶端的圆圈表示这根弦不用按、直接弹响；叉号表示右手要避开它，或者轻轻闷住。", "marks"),
-            ("长条 = 横按", "一根手指同时压住几根弦时，图上会用一条深绿长条表示，条上的数字就是那根手指。", "barre"),
-            ("扫弦 vs 分解", "扫弦是“一起响”，听整体的颜色；分解是“一粒一粒响”，听每根弦在说什么。两种都试试，耳朵会记得更牢。", "play"),
-        };
-
-        var list = new AdaptiveGrid { MinItemWidth = 320, MaxColumns = 2, ColumnSpacing = 28, RowSpacing = 0 };
-        foreach (var tip in tips) list.Children.Add(BuildTip(tip.Title, tip.Description, tip.Art));
-
-        var foot = new FlowPanel { HorizontalSpacing = 20, VerticalSpacing = 6 };
-        foot.Children.Add(FootItem("guitar", "标准调弦 E A D G B E"));
-        foot.Children.Add(Ui.T("图从左到右：6 弦（低音 E）→ 1 弦（高音 e）", 10.5, Palette.Muted, FontWeight.SemiBold, wrap: false));
-        foot.Children.Add(FootItem("headphones", "戴上耳机，低频和高频会听得更清楚"));
-
-        var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8 };
-        stack.Children.Add(head);
-        stack.Children.Add(list);
-        stack.Children.Add(Ui.Divider(8, 6));
-        stack.Children.Add(foot);
-        return Ui.Card(stack, padding: 22, radius: 22);
-    }
-
-    private static Control FootItem(string icon, string text)
-    {
-        return Ui.HStack(5,
-            new IconControl(icon, 14, Palette.AmberDeep),
-            Ui.T(text, 10.5, Palette.Muted, FontWeight.SemiBold, wrap: false));
-    }
-
-    private static Control BuildTip(string title, string description, string art)
-    {
-        var text = new StackPanel { Orientation = Orientation.Vertical, Spacing = 3 };
-        text.Children.Add(Ui.T(title, 13, Palette.Ink, FontWeight.Bold, lineHeight: 1.5));
-        text.Children.Add(Ui.T(description, 12, Palette.Muted, lineHeight: 1.8));
-
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
-        grid.Children.Add(BuildTipArt(art));
-        Grid.SetColumn(text, 1);
-        grid.Children.Add(text);
-
-        return new Border
-        {
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 13, 0, 10),
-            Child = grid,
-        };
-    }
-
-    private static Control BuildTipArt(string kind)
-    {
-        Control art;
-        switch (kind)
-        {
-            case "root":
-                var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                dots.Children.Add(SmallDot(8, Palette.Forest2));
-                dots.Children.Add(SmallDot(13, Palette.Amber));
-                dots.Children.Add(SmallDot(6, Palette.Forest2));
-                art = dots;
-                break;
-            case "marks":
-                var marks = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                marks.Children.Add(Ui.T("○", 18, Palette.Forest2, FontWeight.Bold, wrap: false));
-                marks.Children.Add(Ui.T("×", 16, Palette.Forest2, FontWeight.Bold, wrap: false));
-                art = marks;
-                break;
-            case "barre":
-                var bar = new Grid { Width = 34, Height = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                bar.Children.Add(new Border { Background = Palette.Brush(Palette.Forest2), CornerRadius = new CornerRadius(99) });
-                bar.Children.Add(new Border
-                {
-                    Width = 6,
-                    Height = 6,
-                    CornerRadius = new CornerRadius(3),
-                    Background = Palette.Brush(Palette.Amber),
-                    HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(0, 0, 5, 0),
-                });
-                art = bar;
-                break;
-            default:
-                var bars = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center };
-                foreach (var (height, color) in new[] { (8.0, Palette.Forest2), (18.0, Palette.Amber), (12.0, Palette.Forest2), (22.0, Palette.Forest2) })
-                {
-                    bars.Children.Add(new Border
-                    {
-                        Width = 4,
-                        Height = height,
-                        CornerRadius = new CornerRadius(2),
-                        Background = Palette.Brush(color),
-                        VerticalAlignment = VerticalAlignment.Center,
-                    });
-                }
-                art = bars;
-                break;
-        }
-
-        return new Border
-        {
-            Width = 46,
-            Height = 46,
-            Background = Palette.Brush(Palette.PaperSoft),
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = art,
-        };
-    }
-
-    private static Control SmallDot(double size, string color)
-    {
-        return new Border
-        {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(size / 2),
-            Background = Palette.Brush(color),
-            VerticalAlignment = VerticalAlignment.Center,
+            CornerRadius = new CornerRadius(22),
+            Padding = new Thickness(22, 18, 22, 18),
+            Child = layout,
         };
     }
 
@@ -1581,78 +1091,6 @@ public sealed class ChordsPage : UserControl
     // ---------------------------------------------------------------------
     //  Small layout panels
     // ---------------------------------------------------------------------
-
-    /// <summary>
-    /// Two-child row: the main child takes the remaining width, the side child keeps its
-    /// natural width (capped by <see cref="SideMaxWidth"/>) and is aligned to the right.
-    /// Below <see cref="Breakpoint"/> the children stack vertically instead.
-    /// </summary>
-    private sealed class AdaptiveRowPanel : Panel
-    {
-        public double Breakpoint { get; set; } = 760;
-        public double Gap { get; set; } = 16;
-        public double SideMaxWidth { get; set; } = 320;
-
-        protected override Size MeasureOverride(Size availableSize)
-        {
-            if (Children.Count == 0) return new Size(0, 0);
-            var width = double.IsInfinity(availableSize.Width) ? 1100 : availableSize.Width;
-            if (Children.Count == 1)
-            {
-                Children[0].Measure(availableSize);
-                return Children[0].DesiredSize;
-            }
-
-            var main = Children[0];
-            var side = Children[1];
-            if (width >= Breakpoint)
-            {
-                side.Measure(new Size(Math.Min(width, SideMaxWidth), double.PositiveInfinity));
-                var sideWidth = Math.Min(side.DesiredSize.Width, SideMaxWidth);
-                main.Measure(new Size(Math.Max(0, width - sideWidth - Gap), double.PositiveInfinity));
-                return new Size(width, Math.Max(main.DesiredSize.Height, side.DesiredSize.Height));
-            }
-
-            var height = 0.0;
-            var maxWidth = 0.0;
-            foreach (var child in Children)
-            {
-                child.Measure(new Size(width, double.PositiveInfinity));
-                height += child.DesiredSize.Height;
-                maxWidth = Math.Max(maxWidth, child.DesiredSize.Width);
-            }
-            return new Size(Math.Min(width, maxWidth), height + Gap * (Children.Count - 1));
-        }
-
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            if (Children.Count == 0) return finalSize;
-            if (Children.Count == 1)
-            {
-                Children[0].Arrange(new Rect(finalSize));
-                return finalSize;
-            }
-
-            var main = Children[0];
-            var side = Children[1];
-            if (finalSize.Width >= Breakpoint)
-            {
-                var sideWidth = Math.Min(side.DesiredSize.Width, SideMaxWidth);
-                var mainWidth = Math.Max(0, finalSize.Width - sideWidth - Gap);
-                main.Arrange(new Rect(0, 0, mainWidth, finalSize.Height));
-                side.Arrange(new Rect(mainWidth + Gap, 0, sideWidth, finalSize.Height));
-                return finalSize;
-            }
-
-            var y = 0.0;
-            foreach (var child in Children)
-            {
-                child.Arrange(new Rect(0, y, finalSize.Width, child.DesiredSize.Height));
-                y += child.DesiredSize.Height + Gap;
-            }
-            return finalSize;
-        }
-    }
 
     /// <summary>
     /// Detail card layout: three columns on wide screens (visual | info | side), two columns
@@ -1760,28 +1198,4 @@ public sealed class ChordsPage : UserControl
         }
     }
 
-    /// <summary>Decorative oversized word painted in the corner without affecting layout.</summary>
-    private sealed class WatermarkControl : Control
-    {
-        public string Text { get; set; } = string.Empty;
-        public double FontSize { get; set; } = 150;
-        public double OffsetRight { get; set; }
-        public double OffsetBottom { get; set; }
-        public double OpacityValue { get; set; } = 0.04;
-
-        public WatermarkControl()
-        {
-            IsHitTestVisible = false;
-        }
-
-        public override void Render(DrawingContext context)
-        {
-            if (string.IsNullOrEmpty(Text)) return;
-            var text = Draw.Text(Text, FontSize, Palette.Brush(Palette.Cream), AppTheme.Display, FontWeight.SemiBold);
-            using (context.PushOpacity(OpacityValue))
-            {
-                context.DrawText(text, new Point(Bounds.Width - text.Width - OffsetRight, Bounds.Height - text.Height - OffsetBottom));
-            }
-        }
-    }
 }

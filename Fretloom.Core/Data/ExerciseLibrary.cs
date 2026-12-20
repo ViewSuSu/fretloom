@@ -7,7 +7,7 @@ namespace Fretloom.Core.Data;
 /// (<c>src/data/exercises.ts</c>). Every note, backing chord, tag and piece of
 /// copy is preserved verbatim so the C# app can render the same practice room.
 /// </summary>
-public static class ExerciseLibrary
+public static partial class ExerciseLibrary
 {
     // ------------------------------------------------------------------
     //  Built-in exercises, in display order (declared before All so the
@@ -40,6 +40,17 @@ public static class ExerciseLibrary
         ValleyDadgad,
         SpiderChromatic,
         NightflightABlues,
+        // Whole-neck scale runs (0–15 frets, no single-position limit).
+        BuildLongLadderCMajor(),
+        BuildRidgeGMajorFullNeck(),
+        BuildTideAMinorPentatonicFullNeck(),
+        // CAGED system: one arpeggio per shape plus a run through all five shapes.
+        BuildCagedShape("caged-c-shape"),
+        BuildCagedShape("caged-a-shape"),
+        BuildCagedShape("caged-g-shape"),
+        BuildCagedShape("caged-e-shape"),
+        BuildCagedShape("caged-d-shape"),
+        BuildCagedFullNeck(),
     ];
 
     /// <summary>Lookup by exercise id; the values are the same instances as <see cref="All"/>.</summary>
@@ -49,6 +60,12 @@ public static class ExerciseLibrary
     /// <summary>The exercises highlighted on the dashboard (same order as <see cref="All"/>).</summary>
     public static IReadOnlyList<Exercise> Featured { get; } =
         All.Where(exercise => exercise.Featured).ToArray();
+
+    /// <summary>
+    /// Everything the practice room can open: the main library plus the
+    /// style-specific phrase licks. Used for next-exercise navigation.
+    /// </summary>
+    public static IReadOnlyList<Exercise> PracticePool { get; } = [.. All, .. LickLibrary.All];
 
     /// <summary>Display labels for the four training categories (from the prototype's <c>types.ts</c>).</summary>
     public static readonly IReadOnlyDictionary<ExerciseCategory, string> CategoryLabels =
@@ -76,7 +93,8 @@ public static class ExerciseLibrary
     public static Exercise? Get(string? id)
     {
         if (string.IsNullOrEmpty(id)) return null;
-        return ById.TryGetValue(id, out var exercise) ? exercise : null;
+        if (ById.TryGetValue(id, out var exercise)) return exercise;
+        return LickLibrary.Get(id);
     }
 
     /// <summary>Total length of an exercise in quarter-note beats.</summary>

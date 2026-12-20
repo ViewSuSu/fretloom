@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
+using Avalonia.Rendering;
 using Fretloom.Core;
 
 namespace Fretloom.Controls;
@@ -15,11 +16,13 @@ public enum FretboardLabelMode
 
 /// <summary>
 /// Interactive six-string fretboard. Explore mode labels scale tones; quiz mode hides
-/// every label until a pitch class is revealed. Coordinates are drawn in a 13-fret grid.
+/// every label until a pitch class is revealed. Coordinates are drawn across the
+/// full 0–15 fretboard by default, so the whole neck stays in one view.
 /// </summary>
-public sealed class FretboardControl : Control
+public sealed class FretboardControl : Control, ICustomHitTest
 {
-    public const int MaxFret = 12;
+    /// <summary>Highest fret shown on the board. The map covers the whole neck by default.</summary>
+    public int FretCount { get; set; } = 15;
     private const double LabelWidth = 54;
     private const double PadX = 10;
     private const double Top = 10;
@@ -51,6 +54,12 @@ public sealed class FretboardControl : Control
         ClipToBounds = false;
     }
 
+    /// <summary>
+    /// A custom-drawn control has no background to hit; without this Avalonia never
+    /// routes pointer presses on the cells to <see cref="OnPointerPressed"/>.
+    /// </summary>
+    bool ICustomHitTest.HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
+
     private static double TotalHeight => Top + HeaderHeight + 6 * RowHeight + MarkerHeight + 6;
 
     protected override Size MeasureOverride(Size availableSize)
@@ -59,7 +68,7 @@ public sealed class FretboardControl : Control
         return new Size(width, TotalHeight);
     }
 
-    private double CellWidth => (Bounds.Width - LabelWidth - PadX) / 13.0;
+    private double CellWidth => (Bounds.Width - LabelWidth - PadX) / (FretCount + 1.0);
 
     private Point CellCenter(int stringNumber, int fret)
     {
@@ -86,12 +95,12 @@ public sealed class FretboardControl : Control
         if (HasPositionRange)
         {
             var x0 = LabelWidth + Math.Max(0, PositionStart) * cellWidth;
-            var x1 = LabelWidth + (Math.Min(MaxFret, PositionEnd) + 1) * cellWidth;
+            var x1 = LabelWidth + (Math.Min(FretCount, PositionEnd) + 1) * cellWidth;
             context.DrawRectangle(Draw.Alpha(Palette.Amber, 15), null, new Rect(x0, Top + HeaderHeight - 4, x1 - x0, 6 * RowHeight + 8), 6, 6);
         }
 
         // Header numbers.
-        for (var fret = 0; fret <= MaxFret; fret += 1)
+        for (var fret = 0; fret <= FretCount; fret += 1)
         {
             var cx = LabelWidth + (fret + 0.5) * cellWidth;
             var color = InRange(fret) ? (HasPositionRange ? Palette.AmberDeep : Palette.Muted) : Palette.MutedLight;
@@ -114,10 +123,10 @@ public sealed class FretboardControl : Control
             Draw.Centered(context, stringNumber.ToString(), 20, cy, 9, Palette.Brush(Palette.Muted), weight: FontWeight.Bold);
             Draw.Centered(context, tuningLabels[stringNumber - 1], 38, cy, 13, Palette.Brush(Palette.InkSoft), AppTheme.Display, FontWeight.SemiBold);
         }
-        for (var fret = 0; fret <= MaxFret; fret += 1)
+        for (var fret = 0; fret <= FretCount; fret += 1)
         {
             var x = LabelWidth + (fret + 1) * cellWidth;
-            if (fret == MaxFret) x = Bounds.Width - PadX;
+            if (fret == FretCount) x = Bounds.Width - PadX;
             if (fret == 0)
                 context.DrawLine(new Pen(Palette.Brush(Palette.InkSoft), 3), new Point(x, staffTop), new Point(x, staffBottom));
             else
@@ -126,10 +135,11 @@ public sealed class FretboardControl : Control
 
         // Marker dots.
         var markerY = staffBottom + MarkerHeight / 2 + 1;
-        foreach (var fret in new[] { 3, 5, 7, 9, 12 })
+        foreach (var fret in new[] { 3, 5, 7, 9, 12, 15 })
         {
+            if (fret > FretCount) continue;
             var cx = LabelWidth + (fret + 0.5) * cellWidth;
-            if (fret == 12)
+            if (fret == 12 || fret == 15)
             {
                 context.DrawEllipse(Palette.Brush(Palette.LineStrong), null, new Point(cx - 7, markerY), 2.7, 2.7);
                 context.DrawEllipse(Palette.Brush(Palette.LineStrong), null, new Point(cx + 7, markerY), 2.7, 2.7);
@@ -144,7 +154,7 @@ public sealed class FretboardControl : Control
         var answered = QuizMode && RevealedPc is not null;
         for (var stringNumber = 1; stringNumber <= 6; stringNumber += 1)
         {
-            for (var fret = 0; fret <= MaxFret; fret += 1)
+            for (var fret = 0; fret <= FretCount; fret += 1)
             {
                 var note = MusicTheory.NoteAt(stringNumber, fret, Tuning, RootPc, ScaleId);
                 var center = CellCenter(stringNumber, fret);
@@ -237,7 +247,7 @@ public sealed class FretboardControl : Control
         if (point.X < LabelWidth || point.X > Bounds.Width - PadX) return null;
         var col = (int)Math.Floor((point.X - LabelWidth) / CellWidth);
         var row = (int)Math.Floor((point.Y - Top - HeaderHeight) / RowHeight);
-        if (col < 0 || col > MaxFret || row < 0 || row > 5) return null;
+        if (col < 0 || col > FretCount || row < 0 || row > 5) return null;
         return (row + 1, col);
     }
 

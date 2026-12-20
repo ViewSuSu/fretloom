@@ -378,6 +378,61 @@ public sealed class AppStoreTests : IDisposable
     }
 
     [Fact]
+    public void RecordCagedRound_accumulates_progress_and_session()
+    {
+        var store = NewStore();
+        var session = store.RecordCagedRound(4, 5, 42, 3, "shape");
+        Assert.Equal(SessionType.Caged, session.Type);
+        Assert.Equal("caged-shape", session.RefId);
+        Assert.Equal("CAGED 记忆 · 认形状", session.Title);
+        Assert.Equal("4/5 正确", session.Detail);
+        Assert.Equal(0.8, session.Accuracy!.Value, 6);
+        Assert.Equal(1, store.State.CagedProgress.Rounds);
+        Assert.Equal(5, store.State.CagedProgress.TotalQuestions);
+        Assert.Equal(4, store.State.CagedProgress.TotalCorrect);
+        Assert.Equal(4, store.State.CagedProgress.BestScore);
+        Assert.Equal(3, store.State.CagedProgress.BestStreak);
+
+        store.RecordCagedRound(5, 5, 30, 5, "position");
+        Assert.Equal(2, store.State.CagedProgress.Rounds);
+        Assert.Equal(10, store.State.CagedProgress.TotalQuestions);
+        Assert.Equal(9, store.State.CagedProgress.TotalCorrect);
+        Assert.Equal(5, store.State.CagedProgress.BestScore);
+        Assert.Equal(5, store.State.CagedProgress.BestStreak);
+        Assert.Equal("CAGED 记忆 · 记位置", store.State.Sessions[0].Title);
+        Assert.Equal("caged-position", store.State.Sessions[0].RefId);
+        // Clamping and best-score retention.
+        store.RecordCagedRound(99, 5, 30, 1, "shape");
+        Assert.Equal(14, store.State.CagedProgress.TotalCorrect);
+        Assert.Equal(5, store.State.CagedProgress.BestScore);
+        Assert.Equal(5, store.State.CagedProgress.BestStreak);
+    }
+
+    [Fact]
+    public void RecordTransposeRound_accumulates_progress_and_session()
+    {
+        var store = NewStore();
+        var session = store.RecordTransposeRound(3, 4, 55, 2);
+        Assert.Equal(SessionType.Transpose, session.Type);
+        Assert.Equal("transpose", session.RefId);
+        Assert.Equal("转调练习", session.Title);
+        Assert.Equal("3/4 正确", session.Detail);
+        Assert.Equal(0.75, session.Accuracy!.Value, 6);
+        Assert.Equal(1, store.State.TransposeProgress.Rounds);
+        Assert.Equal(4, store.State.TransposeProgress.TotalQuestions);
+        Assert.Equal(3, store.State.TransposeProgress.TotalCorrect);
+        Assert.Equal(2, store.State.TransposeProgress.BestStreak);
+        store.RecordTransposeRound(4, 4, 40, 4);
+        Assert.Equal(2, store.State.TransposeProgress.Rounds);
+        Assert.Equal(7, store.State.TransposeProgress.TotalCorrect);
+        Assert.Equal(4, store.State.TransposeProgress.BestStreak);
+        // New progress survives a reload.
+        var reopened = NewStore();
+        Assert.Equal(2, reopened.State.TransposeProgress.Rounds);
+        Assert.Equal(7, reopened.State.TransposeProgress.TotalCorrect);
+    }
+
+    [Fact]
     public void Session_history_is_capped_and_newest_first()
     {
         var store = NewStore();

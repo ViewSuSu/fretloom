@@ -11,6 +11,9 @@ public static class PageFactory
         var parsed = AppServices.ParseRoute(route);
         if (parsed.Path == "/") return new DashboardPage(services);
         if (parsed.Path == "/atlas") return new AtlasPage(services);
+        if (parsed.Path == "/caged") return new CagedPage(services);
+        if (parsed.Path == "/licks") return new LicksPage(services);
+        if (parsed.Path == "/transpose") return new TransposePage(services);
         if (parsed.Path == "/ear") return new EarPage(services);
         if (parsed.Path == "/rhythm") return new RhythmPage(services);
         if (parsed.Path == "/chords") return new ChordsPage(services);

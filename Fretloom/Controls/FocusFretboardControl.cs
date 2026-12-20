@@ -31,15 +31,18 @@ public sealed class FocusFretboardControl : Control
         const double header = 16;
         const double rowHeight = 28;
         var width = Bounds.Width;
-        var cellWidth = (width - labelWidth - 12) / 13.0;
+        // Follow the exercise up the neck instead of cutting off at fret 12.
+        var maxFret = Math.Max(12, exercise.Notes.Count == 0 ? 12 : exercise.Notes.Max(note => note.Fret));
+        var cellWidth = (width - labelWidth - 12) / (maxFret + 1.0);
         var pcs = MusicTheory.GetScalePcs(exercise.RootPc, exercise.ScaleId).ToHashSet();
         var root = MusicTheory.NormalizePc(exercise.RootPc);
         var tuningLabels = MusicTheory.TuningNotesHighToLow(exercise.Tuning, MusicTheory.KeyUsesFlats(exercise.RootPc, exercise.ScaleId));
         var active = ActiveNotes.Select(note => (note.String, note.Fret)).ToHashSet();
 
         // Header.
-        foreach (var fret in new[] { 0, 3, 5, 7, 9, 12 })
+        foreach (var fret in new[] { 0, 3, 5, 7, 9, 12, 15 })
         {
+            if (fret > maxFret) continue;
             var cx = labelWidth + (fret + 0.5) * cellWidth;
             Draw.Centered(context, fret.ToString(), cx, header / 2 + 1, 7.5, Palette.Brush(Palette.MutedLight), weight: FontWeight.Bold);
         }
@@ -51,10 +54,10 @@ public sealed class FocusFretboardControl : Control
             context.DrawEllipse(Palette.Brush(Palette.PaperDeep), null, new Point(8, cy), 6, 6);
             Draw.Centered(context, stringNumber.ToString(), 8, cy, 7.5, Palette.Brush(Palette.Muted), weight: FontWeight.Bold);
             Draw.At(context, tuningLabels[stringNumber - 1], 17, cy - 6, 8.5, Palette.Brush(Palette.Muted), weight: FontWeight.Bold);
-            for (var fret = 0; fret <= 12; fret += 1)
+            for (var fret = 0; fret <= maxFret; fret += 1)
             {
                 var cx = labelWidth + (fret + 0.5) * cellWidth;
-                if (fret < 12)
+                if (fret < maxFret)
                     context.DrawLine(new Pen(Palette.Brush("#14183B2D"), 1), new Point(cx + cellWidth / 2, rowTop + 4), new Point(cx + cellWidth / 2, rowTop + rowHeight - 4));
                 var note = MusicTheory.NoteAt(stringNumber, fret, exercise.Tuning, exercise.RootPc, exercise.ScaleId);
                 if (active.Contains((stringNumber, fret)))

@@ -139,6 +139,9 @@ public sealed class Exercise
 
     public string Subtitle { get; set; } = string.Empty;
 
+    /// <summary>Style label for phrase-library licks (Blues, Rock, Country, Jazz, Folk, Funk).</summary>
+    public string? Style { get; set; }
+
     public ExerciseCategory Category { get; set; }
 
     /// <summary>1 = 入门, 2 = 进阶, 3 = 挑战.</summary>

@@ -9,9 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Fretloom.Controls;
-using Fretloom.Core;
 using Fretloom.Core.Audio;
-using Fretloom.Core.State;
 using Fretloom.Services;
 
 namespace Fretloom.Views.Pages;
@@ -52,11 +50,11 @@ public sealed class RhythmPage : UserControl
         new(4, "十六分", "每拍 4 下"),
     ];
 
-    private static readonly (int Bpm, string Label, string En, string Desc)[] Presets =
+    private static readonly (int Bpm, string Label)[] Presets =
     [
-        (60, "慢练", "Andante · 行板", "把动作拆开，听清每一次落点。"),
-        (80, "稳态", "Moderato · 中板", "舒服的日常速度，稳住律动。"),
-        (100, "流畅", "Moderato · 中板", "开始有流动感，仍能保持放松。"),
+        (60, "慢练"),
+        (80, "稳态"),
+        (100, "流畅"),
     ];
 
     private static readonly (int Max, string En, string Cn, string Note)[] TempoMarks =
@@ -66,36 +64,6 @@ public sealed class RhythmPage : UserControl
         (107, "Moderato", "中板", "从容的中速，稳住每一拍"),
         (139, "Allegro", "快板", "轻快流动，但别丢了松弛"),
         (220, "Presto", "急板", "很快，先站稳再加速"),
-    ];
-
-    private static readonly (string Title, string Body)[] Tips =
-    [
-        ("从慢速开始", "先用 60 BPM 把每一拍踩实，再一格一格往上加。"),
-        ("脚打拍，重拍心里数", "让身体先稳住律动，再把注意力放到手上。"),
-        ("不要跟着抢", "跟着点击声走，而不是等它追你。稳，比快重要。"),
-        ("听重音，也听留白", "细分越密，越要听见拍点之间的空隙。"),
-    ];
-
-    private static readonly (string Title, string Body, int[] Pattern, string Caption)[] RhythmNotes =
-    [
-        ("6/8：六个脉冲，两大拍",
-            "6/8 每小节有 6 个八分音符脉冲，通常听成 2 组 × 3：强 · 弱 · 弱 | 次强 · 弱 · 弱。本页把 BPM 对应到八分音符脉冲，重音落在第 1 与第 4 个脉冲上。",
-            [2, 1, 1, 2, 1, 1], "强 · 弱 · 弱 | 次强 · 弱 · 弱"),
-        ("三连音：把一拍分成三等份",
-            "一拍里均匀放进 3 个声音，像把一拍切成三块等大的蛋糕。数「1-trip-let」，三个音一样长，第一个音轻轻带出来。",
-            [2, 1, 1], "1 · trip · let"),
-        ("十六分：听见拍点之间的缝隙",
-            "一拍分成 4 份，数「1-e-&-a」。先听清主拍，再让细分轻轻垫在下面，不要抢过重拍。",
-            [2, 1, 1, 1], "1 · e · & · a"),
-        ("3/4：三拍子的呼吸",
-            "强 · 弱 · 弱，一小节三拍。把重音放在第 1 拍，第 2、3 拍轻轻跟上去，像一支慢华尔兹。",
-            [2, 1, 1], "强 · 弱 · 弱"),
-        ("2/4：两拍一组的进行感",
-            "强 · 弱，两拍一小节，像行进的脚步。重音在第 1 拍，第 2 拍轻轻收住，再进入下一小节。",
-            [2, 1], "强 · 弱"),
-        ("4/4：最稳的四拍循环",
-            "强 · 弱 · 次强 · 弱。先跟住第 1 拍，再把 2、3、4 拍放平；四拍走完，就是一个小节。",
-            [2, 1, 2, 1], "强 · 弱 · 次强 · 弱"),
     ];
 
     // ------------------------------------------------------------------
@@ -145,9 +113,7 @@ public sealed class RhythmPage : UserControl
     {
         public required int Bpm { get; init; }
         public required Button Button { get; init; }
-        public required TextBlock Number { get; init; }
-        public required TextBlock Sub { get; init; }
-        public required IconControl Icon { get; init; }
+        public required TextBlock Label { get; init; }
     }
 
     private readonly List<SegRefs> _signatureRefs = [];
@@ -156,8 +122,7 @@ public sealed class RhythmPage : UserControl
     private readonly List<Border> _subDots = [];
     private readonly List<PresetRefs> _presetRefs = [];
 
-    private TextBlock _headerBestText = null!;
-    private TextBlock _headerSessionsText = null!;
+    private TextBlock _statsText = null!;
     private Border _statusPill = null!;
     private Border _statusDot = null!;
     private TextBlock _statusText = null!;
@@ -189,12 +154,6 @@ public sealed class RhythmPage : UserControl
     private TextBlock _timerValue = null!;
     private TextBlock _timerNote = null!;
 
-    private ContentControl _noteHost = null!;
-    private TextBlock _statSessions = null!;
-    private TextBlock _statBest = null!;
-    private TextBlock _statToday = null!;
-    private TextBlock _statTodayUnit = null!;
-
     public RhythmPage(AppServices services)
     {
         _services = services;
@@ -219,59 +178,31 @@ public sealed class RhythmPage : UserControl
         var header = Ui.PageTitle(
             "节奏工坊 · RHYTHM STUDIO",
             "先让身体，稳稳地落在拍子上。",
-            "打开节拍器，选一个舒服的速度。先听见拍点，再让手跟上——慢一点没关系，稳才是快。");
+            "打开节拍器，选一个舒服的速度。慢一点没关系，稳才是快。");
 
-        var best = CreateBadge("trophy", "最佳 —", "amber");
-        _headerBestText = best.Text;
-        var sessions = CreateBadge("activity", "已练 0 次", "sage");
-        _headerSessionsText = sessions.Text;
-        var badges = new FlowPanel
+        // A single quiet stats line replaces the old archive cards.
+        _statsText = Ui.T("最佳 — · 已练 0 次", 10.5, Palette.Muted, wrap: false);
+        _statsText.VerticalAlignment = VerticalAlignment.Center;
+        AutomationProperties.SetAutomationId(_statsText, "rhythm-stats");
+        var trophy = new IconControl("trophy", 11, Palette.AmberDeep) { VerticalAlignment = VerticalAlignment.Center };
+        var statsRow = Ui.HStack(6, trophy, _statsText);
+        statsRow.HorizontalAlignment = HorizontalAlignment.Left;
+
+        // One centered column: header, the compact stats line and the metronome card.
+        // MainView supplies the surrounding ScrollViewer.
+        return new StackPanel
         {
-            HorizontalSpacing = 8,
-            VerticalSpacing = 6,
-            Children = { best.Badge, sessions.Badge },
+            Orientation = Orientation.Vertical,
+            Spacing = 14,
+            MaxWidth = 880,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            Children =
+            {
+                header,
+                statsRow,
+                BuildMetronomeCard(),
+            },
         };
-
-        var main = BuildMetronomeCard();
-
-        var aside = new AdaptiveGrid
-        {
-            MinItemWidth = 270,
-            MaxColumns = 2,
-            ColumnSpacing = 14,
-            RowSpacing = 14,
-        };
-        aside.Children.Add(BuildPresetsCard());
-        aside.Children.Add(BuildTipsCard());
-        aside.Children.Add(BuildNoteCard());
-        aside.Children.Add(BuildStatsCard());
-
-        var layout = new SplitLayout { SideWidth = 320, Gap = 17, Breakpoint = 940 };
-        layout.Children.Add(main);
-        layout.Children.Add(aside);
-
-        return Ui.VStack(16, header, badges, layout);
-    }
-
-    private static (Border Badge, TextBlock Text) CreateBadge(string icon, string text, string variant)
-    {
-        var (bg, fg) = variant switch
-        {
-            "sage" => (Palette.Sage, "#38533E"),
-            "amber" => (Palette.AmberSoft, Palette.AmberInk),
-            _ => (Palette.PaperDeep, Palette.InkSoft),
-        };
-        var label = Ui.T(text, 10, fg, FontWeight.Bold, wrap: false);
-        var badge = new Border
-        {
-            Background = Palette.Brush(bg),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(9, 4),
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = Ui.HStack(5, new IconControl(icon, 11, fg), label),
-        };
-        return (badge, label);
     }
 
     private static IBrush DarkBrush() => new LinearGradientBrush
@@ -304,7 +235,8 @@ public sealed class RhythmPage : UserControl
     private Control BuildMetronomeCard()
     {
         // Card header: title + running status.
-        var headCopy = Ui.VStack(2, Ui.Eyebrow("Metronome"), Ui.Display("节拍器", 23, lineHeight: 1.15));
+        var headCopy = Ui.Display("节拍器", 24, lineHeight: 1.15);
+        headCopy.VerticalAlignment = VerticalAlignment.Center;
         _statusDot = new Border
         {
             Width = 7,
@@ -417,6 +349,7 @@ public sealed class RhythmPage : UserControl
             Child = _unitNoteText,
         };
         tempo.Children.Add(unitBadge);
+        tempo.Children.Add(BuildTempoPresets());
 
         var tapButton = Ui.Btn("Tap 测速", "onDark", "activity", onClick: HandleTap, automationId: "rhythm-tap");
         AutomationProperties.SetName(tapButton, "Tap tempo，连续点按测速度");
@@ -539,7 +472,7 @@ public sealed class RhythmPage : UserControl
         AutomationProperties.SetAutomationId(_accentButton, "rhythm-accent");
         _accentButton.Click += (_, _) => ToggleAccent();
 
-        var accentNote = Ui.T("开启后，重拍会用更高、更响的点击声提醒你。", 10, Palette.Muted, lineHeight: 1.5, maxWidth: 380);
+        var accentNote = Ui.T("重拍更高、更响", 10, Palette.Muted, wrap: false);
         accentNote.VerticalAlignment = VerticalAlignment.Center;
         var accentRow = new FlowPanel { HorizontalSpacing = 10, VerticalSpacing = 6 };
         accentRow.Children.Add(_accentButton);
@@ -594,6 +527,47 @@ public sealed class RhythmPage : UserControl
         var card = Ui.Card(root, padding: 18, radius: 22, shadow: true);
         AutomationProperties.SetAutomationId(card, "rhythm-metronome");
         return card;
+    }
+
+    /// <summary>The three common tempos as quiet chips inside the tempo panel.</summary>
+    private Control BuildTempoPresets()
+    {
+        var row = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
+        var caption = Ui.T("常用", 9.5, Palette.OnDarkMuted, FontWeight.Bold, wrap: false);
+        caption.VerticalAlignment = VerticalAlignment.Center;
+        caption.Margin = new Thickness(0, 0, 2, 0);
+        row.Children.Add(caption);
+
+        foreach (var preset in Presets)
+        {
+            var bpm = preset.Bpm;
+            var label = Ui.T($"{bpm} · {preset.Label}", 10, Palette.OnDarkMuted, FontWeight.Bold, wrap: false);
+            var button = new Button
+            {
+                Background = Palette.Brush("#1FF7F2E7"),
+                BorderBrush = Palette.Brush("#33F7F2E7"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(99),
+                Padding = new Thickness(10, 3),
+                MinHeight = 26,
+                Content = label,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Cursor = new Cursor(StandardCursorType.Hand),
+                Focusable = true,
+            };
+            AutomationProperties.SetName(button, $"速度预设 {bpm} BPM，{preset.Label}");
+            AutomationProperties.SetAutomationId(button, $"rhythm-preset-{bpm}");
+            button.Click += (_, _) => SetBpm(bpm);
+            button.PointerEntered += (_, _) =>
+            {
+                if (bpm != _bpm) button.Background = Palette.Brush("#33F7F2E7");
+            };
+            button.PointerExited += (_, _) => RefreshPresets();
+            _presetRefs.Add(new PresetRefs { Bpm = bpm, Button = button, Label = label });
+            row.Children.Add(button);
+        }
+        return row;
     }
 
     private Control BuildSignatureControl()
@@ -701,196 +675,6 @@ public sealed class RhythmPage : UserControl
     }
 
     // ------------------------------------------------------------------
-    //  Aside cards
-    // ------------------------------------------------------------------
-
-    private Control BuildPresetsCard()
-    {
-        var head = AsideHead("Tempo Presets", "activity", Palette.AmberSoft, Palette.AmberDeep);
-        var list = new StackPanel { Spacing = 8 };
-        foreach (var preset in Presets)
-        {
-            var number = Ui.Display(preset.Bpm.ToString(), 27, Palette.Ink, lineHeight: 1);
-            var label = Ui.T(preset.Label, 12.5, Palette.Ink, FontWeight.Bold, wrap: false);
-            var sub = Ui.T(preset.En, 9.5, Palette.MutedLight, FontWeight.Bold, wrap: false);
-            var desc = Ui.T(preset.Desc, 10, Palette.Muted, lineHeight: 1.5);
-            var labelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            labelRow.Children.Add(label);
-            labelRow.Children.Add(sub);
-            var copy = Ui.VStack(1, labelRow, desc);
-            copy.VerticalAlignment = VerticalAlignment.Center;
-            var icon = new IconControl("chevron-right", 15, Palette.MutedLight);
-            icon.VerticalAlignment = VerticalAlignment.Center;
-
-            var content = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
-            Grid.SetColumn(number, 0);
-            Grid.SetColumn(copy, 1);
-            Grid.SetColumn(icon, 2);
-            content.Children.Add(number);
-            content.Children.Add(copy);
-            content.Children.Add(icon);
-
-            var button = new Button
-            {
-                Background = Palette.Brush(Palette.SurfaceStrong),
-                BorderBrush = Palette.Brush(Palette.Line),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
-                Padding = new Thickness(11, 9),
-                Content = content,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                Cursor = new Cursor(StandardCursorType.Hand),
-                Focusable = true,
-            };
-            var bpm = preset.Bpm;
-            button.Click += (_, _) => SetBpm(bpm);
-            AutomationProperties.SetName(button, $"速度预设 {preset.Bpm} BPM，{preset.Label}");
-            AutomationProperties.SetAutomationId(button, $"rhythm-preset-{preset.Bpm}");
-            _presetRefs.Add(new PresetRefs { Bpm = bpm, Button = button, Number = number, Sub = sub, Icon = icon });
-            list.Children.Add(button);
-        }
-
-        var body = Ui.VStack(9,
-            head,
-            Ui.Display("从哪个速度开始？", 20, lineHeight: 1.28),
-            list,
-            Ui.T("点击即可切换速度；运行中会从第 1 拍重新开始。", 10, Palette.Muted, lineHeight: 1.55));
-        return Ui.Card(body, padding: 18, radius: 22);
-    }
-
-    private static Control BuildTipsCard()
-    {
-        var head = AsideHead("Practice Tips", "sparkles", Palette.Sage, Palette.SageDeep);
-        var list = new StackPanel { Spacing = 10 };
-        for (var i = 0; i < Tips.Length; i += 1)
-        {
-            var tip = Tips[i];
-            var num = new Border
-            {
-                Width = 20,
-                Height = 20,
-                CornerRadius = new CornerRadius(10),
-                Background = Palette.Brush(Palette.AmberSoft),
-                Child = Ui.T((i + 1).ToString(), 9, Palette.AmberInk, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center),
-                VerticalAlignment = VerticalAlignment.Top,
-            };
-            var copy = Ui.VStack(1,
-                Ui.T(tip.Title, 11.5, Palette.Ink, FontWeight.Bold, lineHeight: 1.5),
-                Ui.T(tip.Body, 10.5, Palette.Muted, lineHeight: 1.65));
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 8 };
-            Grid.SetColumn(num, 0);
-            Grid.SetColumn(copy, 1);
-            row.Children.Add(num);
-            row.Children.Add(copy);
-            list.Children.Add(row);
-        }
-
-        var body = Ui.VStack(9, head, Ui.Display("练习提示", 20, lineHeight: 1.28), list);
-        return Ui.Card(body, padding: 18, radius: 22);
-    }
-
-    private Control BuildNoteCard()
-    {
-        var iconWrap = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(10),
-            Background = Palette.Brush("#1FE8914A"),
-            Child = new IconControl("music", 15, Palette.Amber),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var eyebrow = Ui.Eyebrow("Rhythm Notes", Palette.OnDarkMuted);
-        Grid.SetColumn(eyebrow, 0);
-        Grid.SetColumn(iconWrap, 1);
-        head.Children.Add(eyebrow);
-        head.Children.Add(iconWrap);
-
-        _noteHost = new ContentControl();
-        var body = Ui.VStack(9, head, _noteHost);
-        var card = new Border
-        {
-            CornerRadius = new CornerRadius(22),
-            Padding = new Thickness(18),
-            Background = DarkBrush(),
-            BorderBrush = Palette.Brush("#22F7F2E7"),
-            BorderThickness = new Thickness(1),
-            Child = body,
-        };
-        AutomationProperties.SetAutomationId(card, "rhythm-note");
-        return card;
-    }
-
-    private Control BuildStatsCard()
-    {
-        var head = AsideHead("Rhythm Log", "clock", Palette.ForestSoft, Palette.Forest);
-
-        var grid = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,*,*"),
-            ColumnSpacing = 7,
-        };
-        _statSessions = Ui.Display("0", 21, Palette.Ink, lineHeight: 1.1);
-        _statBest = Ui.Display("—", 21, Palette.Ink, lineHeight: 1.1);
-        _statToday = Ui.Display("0", 21, Palette.Ink, lineHeight: 1.1);
-        _statTodayUnit = Ui.T("分钟", 9, Palette.Muted, FontWeight.Bold, wrap: false);
-
-        grid.Children.Add(StatCell("已练次数", _statSessions, Ui.T("次", 9, Palette.Muted, FontWeight.Bold, wrap: false), 0));
-        grid.Children.Add(StatCell("最佳速度", _statBest, Ui.T("BPM", 9, Palette.Muted, FontWeight.Bold, wrap: false), 1));
-        grid.Children.Add(StatCell("今日节奏", _statToday, _statTodayUnit, 2));
-
-        var body = Ui.VStack(9,
-            head,
-            Ui.Display("练习记录", 20, lineHeight: 1.28),
-            grid,
-            Ui.T("每次停止时，练习满 5 秒就会自动记入练习档案。", 10, Palette.Muted, lineHeight: 1.55));
-        var card = Ui.Card(body, padding: 18, radius: 22);
-        AutomationProperties.SetAutomationId(card, "rhythm-stats");
-        return card;
-    }
-
-    private static Border StatCell(string label, TextBlock value, TextBlock unit, int column)
-    {
-        var valueRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 };
-        valueRow.Children.Add(value);
-        unit.VerticalAlignment = VerticalAlignment.Bottom;
-        unit.Margin = new Thickness(0, 0, 0, 2);
-        valueRow.Children.Add(unit);
-        var cell = new Border
-        {
-            Background = Palette.Brush(Palette.PaperSoft),
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(9, 8),
-            Child = Ui.VStack(1, Ui.T(label, 9.5, Palette.Muted, FontWeight.Bold, wrap: false), valueRow),
-        };
-        Grid.SetColumn(cell, column);
-        return cell;
-    }
-
-    private static Control AsideHead(string eyebrow, string icon, string iconBg, string iconColor)
-    {
-        var iconWrap = new Border
-        {
-            Width = 30,
-            Height = 30,
-            CornerRadius = new CornerRadius(10),
-            Background = Palette.Brush(iconBg),
-            Child = new IconControl(icon, 15, iconColor),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var label = Ui.Eyebrow(eyebrow);
-        Grid.SetColumn(label, 0);
-        Grid.SetColumn(iconWrap, 1);
-        head.Children.Add(label);
-        head.Children.Add(iconWrap);
-        return head;
-    }
-
-    // ------------------------------------------------------------------
     //  Refresh helpers
     // ------------------------------------------------------------------
 
@@ -903,7 +687,6 @@ public sealed class RhythmPage : UserControl
         RefreshPulse();
         RefreshTransport();
         RefreshTimer();
-        RefreshNote();
         RefreshPresets();
         RefreshStats();
     }
@@ -939,7 +722,6 @@ public sealed class RhythmPage : UserControl
         RefreshBeatDots();
         RefreshPulse();
         RefreshAccentHint();
-        RefreshNote();
     }
 
     private void RefreshSubdivision()
@@ -948,7 +730,6 @@ public sealed class RhythmPage : UserControl
         RefreshSubDots();
         RefreshPulse();
         RefreshAccentHint();
-        RefreshNote();
     }
 
     private void RefreshAccent()
@@ -1145,87 +926,21 @@ public sealed class RhythmPage : UserControl
             _timerNote.Text = "满 5 秒自动记入档案";
     }
 
-    private void RefreshNote()
-    {
-        var (title, body, pattern, caption) = NoteFor(CurrentSignature.Id, _subdivision);
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var value in pattern)
-        {
-            dots.Children.Add(new Border
-            {
-                Width = 9,
-                Height = 9,
-                CornerRadius = new CornerRadius(5),
-                Background = Palette.Brush(value == 2 ? Palette.Amber : "#55F7F2E7"),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-        var captionText = Ui.T(caption, 10, Palette.OnDarkMuted, FontWeight.SemiBold, wrap: false);
-        captionText.VerticalAlignment = VerticalAlignment.Center;
-        var patternRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        patternRow.Children.Add(dots);
-        patternRow.Children.Add(captionText);
-
-        _noteHost.Content = Ui.VStack(8,
-            Ui.Display(title, 19, Palette.Cream, lineHeight: 1.32),
-            patternRow,
-            Ui.T(body, 10.5, Palette.OnDarkMuted, lineHeight: 1.72));
-    }
-
     private void RefreshPresets()
     {
         foreach (var preset in _presetRefs)
         {
             var active = preset.Bpm == _bpm;
-            preset.Button.Background = Palette.Brush(active ? Palette.AmberSoft : Palette.SurfaceStrong);
-            preset.Button.BorderBrush = Palette.Brush(active ? Palette.Amber : Palette.Line);
-            preset.Number.Foreground = Palette.Brush(active ? Palette.AmberInk : Palette.Ink);
-            preset.Sub.Foreground = Palette.Brush(active ? Palette.AmberInk : Palette.MutedLight);
-            preset.Icon.IconName = active ? "check" : "chevron-right";
-            preset.Icon.Color = active ? Palette.AmberInk : Palette.MutedLight;
-            preset.Icon.InvalidateVisual();
+            preset.Button.Background = Palette.Brush(active ? Palette.Amber : "#1FF7F2E7");
+            preset.Button.BorderBrush = Palette.Brush(active ? Palette.Amber : "#33F7F2E7");
+            preset.Label.Foreground = Palette.Brush(active ? Palette.Forest : Palette.OnDarkMuted);
         }
     }
 
     private void RefreshStats()
     {
-        var state = _services.State;
-        var rhythm = state.RhythmProgress;
-        var today = DateHelpers.ToDateKey();
-        var todaySeconds = state.Sessions
-            .Where(session => session.Type == SessionType.Rhythm && session.Date == today)
-            .Sum(session => Math.Max(0, session.Seconds));
-
-        _statSessions.Text = rhythm.Sessions.ToString();
-        _statBest.Text = rhythm.BestBpm > 0 ? rhythm.BestBpm.ToString() : "—";
-        if (todaySeconds <= 0)
-        {
-            _statToday.Text = "0";
-            _statTodayUnit.Text = "分钟";
-        }
-        else if (todaySeconds < 60)
-        {
-            _statToday.Text = Math.Round(todaySeconds).ToString(CultureInfo.InvariantCulture);
-            _statTodayUnit.Text = "秒";
-        }
-        else
-        {
-            _statToday.Text = Math.Round(todaySeconds / 60.0, 1).ToString("0.#", CultureInfo.InvariantCulture);
-            _statTodayUnit.Text = "分钟";
-        }
-
-        _headerBestText.Text = $"最佳 {(rhythm.BestBpm > 0 ? $"{rhythm.BestBpm} BPM" : "—")}";
-        _headerSessionsText.Text = $"已练 {rhythm.Sessions} 次";
-    }
-
-    private static (string Title, string Body, int[] Pattern, string Caption) NoteFor(string signatureId, int subdivision)
-    {
-        if (signatureId == "6/8") return RhythmNotes[0];
-        if (subdivision == 3) return RhythmNotes[1];
-        if (subdivision == 4) return RhythmNotes[2];
-        if (signatureId == "3/4") return RhythmNotes[3];
-        if (signatureId == "2/4") return RhythmNotes[4];
-        return RhythmNotes[5];
+        var rhythm = _services.State.RhythmProgress;
+        _statsText.Text = $"最佳 {(rhythm.BestBpm > 0 ? $"{rhythm.BestBpm} BPM" : "—")} · 已练 {rhythm.Sessions} 次";
     }
 
     private static string FormatClock(int seconds)
@@ -1443,7 +1158,8 @@ public sealed class RhythmPage : UserControl
             _topLevel.KeyDown -= OnTopLevelKeyDown;
             _topLevel.KeyDown += OnTopLevelKeyDown;
         }
-        Dispatcher.UIThread.Post(() => Focus(), DispatcherPriority.Input);
+        // The window-level key handler above already covers Space when nothing is
+        // focused; focusing the page here made the ScrollViewer jump past the header.
     }
 
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)

@@ -15,7 +15,7 @@ namespace Fretloom.Views.Pages;
 
 /// <summary>
 /// 练习曲库 · Library。
-/// 顶部是两行大标题与导览条，中间是分类 / 难度 / 关键词筛选和练习卡片网格，底部是进阶路径入口。
+/// 顶部是两行大标题与练习进度，下面是分类 / 难度 / 关键词筛选和练习卡片网格。
 /// 页面骨架只在构造时构建一次：筛选、搜索与进度变化只重建结果计数和网格容器（_gridHost），
 /// 搜索框不在重建范围内，因此输入时不会失焦。根内容不包含 ScrollViewer（MainView 已提供滚动与留白）。
 /// </summary>
@@ -44,9 +44,7 @@ public sealed class LibraryPage : UserControl
 
     // Breakpoints are compared against the page width (the page already sits inside MainView's padding).
     private const double HeaderBreakpoint = 820;
-    private const double GuideBreakpoint = 800;
     private const double ToolbarBreakpoint = 880;
-    private const double CtaBreakpoint = 776;
 
     // ------------------------------------------------------------------
     //  Fields
@@ -81,14 +79,11 @@ public sealed class LibraryPage : UserControl
     private ComboBox? _levelBox;
     private FlowPanel? _toolbarRight;
     private TextBlock? _practicedText;
-    private TextBlock? _tipText;
 
     // Responsive references.
     private TextBlock? _titleLine1;
     private TextBlock? _titleLine2;
     private StackPanel? _headerActions;
-    private Border? _guideMeta;
-    private Border? _ctaButtonHost;
 
     private bool _listening;
 
@@ -111,15 +106,11 @@ public sealed class LibraryPage : UserControl
         _root.Children.Clear();
         _root.Children.Add(BuildHeader());
         _root.Children.Add(Gap(22));
-        _root.Children.Add(BuildGuide());
-        _root.Children.Add(Gap(16));
         _root.Children.Add(BuildToolbar());
         _root.Children.Add(Gap(8));
         _root.Children.Add(BuildResultLine());
         _root.Children.Add(Gap(12));
         _root.Children.Add(_gridHost);
-        _root.Children.Add(Gap(26));
-        _root.Children.Add(BuildCta());
     }
 
     private static Border Gap(double height) => new() { Height = height };
@@ -175,13 +166,6 @@ public sealed class LibraryPage : UserControl
         if (_headerActions is not null)
             _headerActions.HorizontalAlignment = width < HeaderBreakpoint ? HorizontalAlignment.Left : HorizontalAlignment.Right;
 
-        if (_guideMeta is not null)
-        {
-            var stacked = width < GuideBreakpoint;
-            _guideMeta.BorderThickness = stacked ? new Thickness(0, 1, 0, 0) : new Thickness(1, 0, 0, 0);
-            _guideMeta.Padding = stacked ? new Thickness(0, 10, 0, 0) : new Thickness(18, 0, 0, 0);
-        }
-
         if (_toolbarRight is not null)
         {
             // When it sits on the right of the pill row, pin its width to the SplitLayout's side column:
@@ -191,9 +175,6 @@ public sealed class LibraryPage : UserControl
             _toolbarRight.HorizontalAlignment = stacked ? HorizontalAlignment.Left : HorizontalAlignment.Right;
             _toolbarRight.Width = stacked ? double.NaN : 350;
         }
-
-        if (_ctaButtonHost is not null)
-            _ctaButtonHost.HorizontalAlignment = width < CtaBreakpoint ? HorizontalAlignment.Left : HorizontalAlignment.Right;
     }
 
     // ------------------------------------------------------------------
@@ -213,13 +194,13 @@ public sealed class LibraryPage : UserControl
         copy.Children.Add(Gap(12));
 
         copy.Children.Add(Ui.T(
-            "9 首原创练习，覆盖音阶、指板定位、指弹表达与技法。每一首都带示范音色、六线谱、节拍器、变速与循环——先听懂，再弹会。",
+            $"{ExerciseLibrary.All.Count} 首原创练习，覆盖音阶、指板定位、指弹表达与技法。",
             12.5,
             Palette.Muted,
             lineHeight: 1.78,
             maxWidth: 640));
 
-        _practicedText = Ui.T("已练 0 / 9", 10, "#38533E", FontWeight.Bold, wrap: false);
+        _practicedText = Ui.T($"已练 0 / {ExerciseLibrary.All.Count}", 10, "#38533E", FontWeight.Bold, wrap: false);
         var practicedBadge = new Border
         {
             Background = Palette.Brush(Palette.Sage),
@@ -261,74 +242,6 @@ public sealed class LibraryPage : UserControl
             Children = { copy, _headerActions },
         };
     }
-
-    // ------------------------------------------------------------------
-    //  Guide strip
-    // ------------------------------------------------------------------
-
-    private Control BuildGuide()
-    {
-        var iconBox = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(12),
-            Background = Palette.Brush(Palette.AmberSoft),
-            VerticalAlignment = VerticalAlignment.Top,
-            Child = new IconControl("sparkles", 18, Palette.AmberDeep),
-        };
-
-        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 2 };
-        copy.Children.Add(Ui.T("怎么选", 9.5, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 1.2));
-        copy.Children.Add(Ui.T(
-            "想热身，从《晨光》开始；想练指板记忆，选《松风》或《双声》；想把手上的活变好听，直接进《指纹》与《微光》。",
-            11.5,
-            Palette.InkSoft,
-            lineHeight: 1.65));
-
-        var copyRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
-        Grid.SetColumn(iconBox, 0);
-        Grid.SetColumn(copy, 1);
-        copyRow.Children.Add(iconBox);
-        copyRow.Children.Add(copy);
-
-        var metaFlow = new FlowPanel { HorizontalSpacing = 18, VerticalSpacing = 6, VerticalAlignment = VerticalAlignment.Center };
-        metaFlow.Children.Add(GuideStat(ExerciseLibrary.All.Count, "首练习"));
-        metaFlow.Children.Add(GuideStat(ExerciseLibrary.CategoryLabels.Count, "大方向"));
-        metaFlow.Children.Add(GuideStat(MusicTheory.Tunings.Count, "种调弦"));
-
-        _guideMeta = new Border
-        {
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(1, 0, 0, 0),
-            Padding = new Thickness(18, 0, 0, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = metaFlow,
-        };
-
-        var layout = new SplitLayout
-        {
-            SideWidth = 196,
-            Gap = 16,
-            Breakpoint = GuideBreakpoint,
-            Children = { copyRow, _guideMeta },
-        };
-
-        return new Border
-        {
-            Background = Palette.Brush(Palette.Surface),
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(15, 12, 17, 12),
-            Child = layout,
-        };
-    }
-
-    private static Control GuideStat(int value, string label) => Ui.HStack(
-        4,
-        Ui.Display(value.ToString(), 20, Palette.Ink, lineHeight: 22),
-        Ui.T(label, 9.5, Palette.Muted, FontWeight.Bold, wrap: false));
 
     // ------------------------------------------------------------------
     //  Toolbar: category pills, search box, level combo
@@ -542,15 +455,10 @@ public sealed class LibraryPage : UserControl
 
     private Control BuildResultLine()
     {
-        _tipText = Ui.T("每首练习都可单独循环某几小节", 9.5, Palette.MutedLight, wrap: false);
-        _tipText.VerticalAlignment = VerticalAlignment.Center;
-
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
         Grid.SetColumn(_countHost, 0);
-        Grid.SetColumn(_tipText, 1);
         Grid.SetColumn(_resetHost, 1);
         line.Children.Add(_countHost);
-        line.Children.Add(_tipText);
         line.Children.Add(_resetHost);
         return line;
     }
@@ -634,7 +542,6 @@ public sealed class LibraryPage : UserControl
         var hasFilters = _category is not null || _level is not null || !string.IsNullOrWhiteSpace(_search);
         _countHost.Content = BuildCountLine(filtered.Count);
         _resetHost.Content = hasFilters ? BuildResetLink() : null;
-        if (_tipText is not null) _tipText.IsVisible = !hasFilters;
 
         _gridHost.Content = filtered.Count == 0 ? BuildEmptyState() : BuildGrid(filtered, state);
     }
@@ -942,7 +849,7 @@ public sealed class LibraryPage : UserControl
         title.TextAlignment = TextAlignment.Center;
 
         var desc = Ui.T(
-            "换个关键词，或者清除筛选看看全部 9 首练习。",
+            $"换个关键词，或者清除筛选看看全部 {ExerciseLibrary.All.Count} 首练习。",
             12,
             Palette.Muted,
             lineHeight: 1.7,
@@ -975,112 +882,5 @@ public sealed class LibraryPage : UserControl
         };
         AutomationProperties.SetAutomationId(card, "library-empty");
         return card;
-    }
-
-    // ------------------------------------------------------------------
-    //  Bottom CTA: advanced path
-    // ------------------------------------------------------------------
-
-    private Control BuildCta()
-    {
-        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 0 };
-        copy.Children.Add(Ui.Eyebrow("A Little Structure", Palette.OnDarkMuted));
-        copy.Children.Add(Gap(8));
-        copy.Children.Add(Ui.Display("不知道今天练什么？", 27, Palette.Cream, lineHeight: 33));
-        copy.Children.Add(Ui.Display("让路径替你决定。", 27, Palette.Amber, italic: true, lineHeight: 36));
-        copy.Children.Add(Gap(8));
-        copy.Children.Add(Ui.T(
-            "四个阶段、十二个小任务，从「找到音」到「弹出自己的句子」，每一步都有明确的下一步。",
-            11.5,
-            Palette.OnDarkMuted,
-            lineHeight: 1.72,
-            maxWidth: 580));
-
-        var stageFlow = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6, Margin = new Thickness(0, 13, 0, 0) };
-        foreach (var stage in PlanLibrary.Stages)
-        {
-            stageFlow.Children.Add(new Border
-            {
-                Background = Palette.Brush(Palette.CreamWash),
-                BorderBrush = Palette.Brush(Palette.CreamWashStrong),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(99),
-                Padding = new Thickness(9, 4),
-                Child = Ui.HStack(
-                    5,
-                    Ui.T(stage.Index, 8.5, Palette.Amber, FontWeight.Bold, display: true, wrap: false),
-                    Ui.T(stage.Title, 9.5, Palette.Cream, FontWeight.Bold, wrap: false)),
-            });
-        }
-        copy.Children.Add(stageFlow);
-
-        var button = Ui.Btn(
-            "打开进阶路径",
-            "amber",
-            "arrow-right",
-            () => _services.Navigate("/plan"),
-            automationId: "library-plan-cta");
-        _ctaButtonHost = new Border
-        {
-            Child = button,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
-        var layout = new SplitLayout
-        {
-            SideWidth = 232,
-            Gap = 24,
-            Breakpoint = 720,
-            Children = { copy, _ctaButtonHost },
-        };
-
-        var content = new Grid();
-        // The decorative strings live in an overlay so their 320px height never inflates the CTA card.
-        content.Children.Add(new OverlayPanel
-        {
-            Child = new CoverArtControl
-            {
-                Ink = Palette.Cream,
-                LineColor = "#33F7F2E7",
-                Accent = Palette.Amber,
-                ArtOpacity = 0.26,
-                RotationDegrees = -8,
-                Width = 480,
-                Height = 320,
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, -80, 0),
-            },
-        });
-        content.Children.Add(layout);
-
-        return new Border
-        {
-            Background = Palette.Brush(Palette.Forest),
-            CornerRadius = new CornerRadius(24),
-            ClipToBounds = true,
-            Padding = new Thickness(28, 26, 28, 26),
-            Child = content,
-        };
-    }
-
-    /// <summary>
-    /// Hosts a decorative child (the CTA string art) inside a Grid cell without letting the child's
-    /// desired size inflate the cell; the child is then arranged across the full cell and clipped.
-    /// </summary>
-    private sealed class OverlayPanel : Decorator
-    {
-        protected override Size MeasureOverride(Size availableSize)
-        {
-            Child?.Measure(availableSize);
-            return default;
-        }
-
-        protected override Size ArrangeOverride(Size finalSize)
-        {
-            Child?.Arrange(new Rect(finalSize));
-            return finalSize;
-        }
     }
 }

@@ -115,12 +115,18 @@ public sealed class PracticePage : UserControl
         _buildingPage = true;
         _root.Children.Clear();
         var exercise = _exercise;
-        var next = ExerciseLibrary.All[(ExerciseLibrary.All.ToList().FindIndex(item => item.Id == exercise.Id) + 1) % ExerciseLibrary.All.Count];
+        var pool = ExerciseLibrary.PracticePool;
+        var poolIndex = pool.ToList().FindIndex(item => item.Id == exercise.Id);
+        var next = pool[(Math.Max(0, poolIndex) + 1) % pool.Count];
+        var isLick = !string.IsNullOrEmpty(exercise.Style);
+        var backRoute = isLick ? "/licks" : "/library";
+        var backLabel = isLick ? "乐句工坊" : "练习曲库";
+        var groupLabel = isLick ? $"乐句工坊 · {exercise.Style}" : ExerciseLibrary.CategoryLabels[exercise.Category];
 
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
-        var back = Ui.Btn("练习曲库", "ghost", "chevron-left", () => _services.Navigate("/library"), small: true);
+        var back = Ui.Btn(backLabel, "ghost", "chevron-left", () => _services.Navigate(backRoute), small: true);
         top.Children.Add(back);
-        var crumb = Ui.T($"{ExerciseLibrary.CategoryLabels[exercise.Category]} / {exercise.Title}", 10, Palette.Muted, FontWeight.SemiBold, wrap: false);
+        var crumb = Ui.T($"{groupLabel} / {exercise.Title}", 10, Palette.Muted, FontWeight.SemiBold, wrap: false);
         crumb.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(crumb, 1);
         top.Children.Add(crumb);
@@ -129,9 +135,9 @@ public sealed class PracticePage : UserControl
         top.Children.Add(nextBtn);
         _root.Children.Add(top);
 
-        var titleRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16 };
+        var titleRow = new StackPanel { Spacing = 6 };
         var titleCopy = new StackPanel { Spacing = 6 };
-        titleCopy.Children.Add(Ui.Eyebrow($"{ExerciseLibrary.CategoryLabels[exercise.Category]} · {ExerciseLibrary.LevelLabels[exercise.Level]} · 跟练工坊"));
+        titleCopy.Children.Add(Ui.Eyebrow($"{groupLabel} · {ExerciseLibrary.LevelLabels[exercise.Level]}"));
         var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         titleLine.Children.Add(Ui.Display(exercise.Title, 48, lineHeight: 51));
         var subtitle = Ui.T(exercise.Subtitle, 13, Palette.Muted, FontWeight.SemiBold, wrap: false);
@@ -149,14 +155,6 @@ public sealed class PracticePage : UserControl
         tags.Children.Add(Ui.BadgeWithIcon($"约 {exercise.DurationMin} 分钟", "clock", "outline"));
         titleCopy.Children.Add(tags);
         titleRow.Children.Add(titleCopy);
-        var mark = new Border
-        {
-            Width = 124, Height = 124, CornerRadius = new CornerRadius(62), Background = Palette.Brush(Palette.Amber),
-            Child = Ui.VStack(2, Ui.Display(exercise.Title, 32, Palette.Forest, lineHeight: 36, alignment: TextAlignment.Center), Ui.T(ExerciseLibrary.CategoryLabels[exercise.Category], 8.5, Palette.Forest, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center), Ui.T($"Lv.{exercise.Level} · {exercise.Bpm} BPM", 8, Palette.Forest, FontWeight.Bold, wrap: false, alignment: TextAlignment.Center)),
-            VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        Grid.SetColumn(mark, 1);
-        titleRow.Children.Add(mark);
         _root.Children.Add(titleRow);
 
         if (exercise.Tuning != TuningId.Standard)
@@ -256,12 +254,6 @@ public sealed class PracticePage : UserControl
 
     private Control BuildGuideCard()
     {
-        var goals = new StackPanel { Spacing = 6 };
-        foreach (var goal in _exercise.Goals)
-        {
-            var icon = new Border { Width = 19, Height = 19, CornerRadius = new CornerRadius(10), Background = Palette.Brush(Palette.Sage), Child = new IconControl("target", 11, Palette.SageDeep), VerticalAlignment = VerticalAlignment.Top };
-            goals.Children.Add(Ui.HStack(7, icon, Ui.T(goal, 10.5, Palette.InkSoft, lineHeight: 1.6)));
-        }
         var steps = new StackPanel { Spacing = 6 };
         for (var index = 0; index < _exercise.Steps.Length; index += 1)
         {
@@ -269,19 +261,9 @@ public sealed class PracticePage : UserControl
             number.VerticalAlignment = VerticalAlignment.Top;
             steps.Children.Add(Ui.HStack(7, number, Ui.T(_exercise.Steps[index], 10.5, Palette.InkSoft, lineHeight: 1.6)));
         }
-        var tips = new StackPanel { Spacing = 6 };
-        foreach (var tip in _exercise.Tips)
-        {
-            var icon = new IconControl("sparkles", 12, Palette.AmberDeep);
-            icon.VerticalAlignment = VerticalAlignment.Top;
-            icon.Margin = new Thickness(0, 2, 0, 0);
-            tips.Children.Add(Ui.HStack(7, icon, Ui.T(tip, 10.5, Palette.Muted, lineHeight: 1.65)));
-        }
         return Ui.Card(Ui.VStack(10,
-            Ui.VStack(3, Ui.Eyebrow("Practice Notes"), Ui.Display("这一首，练什么", 21, lineHeight: 25)),
-            Ui.Divider(2, 2), Ui.T("练习目标", 9, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.5), goals,
-            Ui.Divider(2, 2), Ui.T("分步练习", 9, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.5), steps,
-            Ui.Divider(2, 2), Ui.T("指弹笔记", 9, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.5), tips), padding: 17, radius: 22);
+            Ui.Display("三步练会", 20, lineHeight: 24),
+            steps), padding: 17, radius: 22);
     }
 
     private Control BuildProgressCard()
@@ -301,8 +283,6 @@ public sealed class PracticePage : UserControl
             stats.Children.Add(ProgressStat("最近练习", DateTime.TryParse(progress.LastPracticedAt, out var date) ? $"{date.Month}/{date.Day}" : "—"));
             content.Children.Add(stats);
         }
-        content.Children.Add(Ui.Divider(2, 1));
-        content.Children.Add(Ui.HStack(6, new IconControl("headphones", 13, Palette.AmberDeep), Ui.T("先听见，再弹对。慢速跟弹三遍，比快速掠过十遍更有用。", 9.5, Palette.Muted, lineHeight: 1.6)));
         return Ui.Card(content, padding: 16, radius: 22);
     }
 

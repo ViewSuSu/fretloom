@@ -18,10 +18,10 @@ public class ExerciseLibraryTests
     // ------------------------------------------------------------------
 
     [Fact]
-    public void Ships_Nine_Distinct_Exercises_Across_All_Four_Training_Categories()
+    public void Ships_Eighteen_Distinct_Exercises_Across_All_Four_Training_Categories()
     {
         var exercises = ExerciseLibrary.All;
-        Assert.Equal(9, exercises.Count);
+        Assert.Equal(18, exercises.Count);
         Assert.Equal(
             exercises.Count,
             exercises.Select(exercise => exercise.Id).Distinct(StringComparer.Ordinal).Count());
@@ -56,6 +56,15 @@ public class ExerciseLibraryTests
                 "valley-dadgad",
                 "spider-chromatic",
                 "nightflight-a-blues",
+                "long-ladder-c-major",
+                "ridge-g-major-full",
+                "tide-a-minor-pentatonic-full",
+                "caged-c-shape",
+                "caged-a-shape",
+                "caged-g-shape",
+                "caged-e-shape",
+                "caged-d-shape",
+                "caged-full-neck",
             },
             exercises.Select(exercise => exercise.Id).ToArray());
 
@@ -63,6 +72,86 @@ public class ExerciseLibraryTests
         Assert.Null(ExerciseLibrary.Get(null));
         Assert.Null(ExerciseLibrary.Get(string.Empty));
         Assert.Null(ExerciseLibrary.Get("no-such-exercise"));
+    }
+
+    [Fact]
+    public void Whole_neck_scale_runs_travel_from_low_to_high_frets()
+    {
+        var cMajor = Ex("long-ladder-c-major");
+        Assert.Equal(6, cMajor.Bars);
+        Assert.Equal(47, cMajor.Notes.Count);
+        Assert.Equal(0, cMajor.Notes.Min(note => note.Fret));
+        Assert.Equal(15, cMajor.Notes.Max(note => note.Fret));
+        Assert.Equal("E2", MusicTheory.NoteAt(cMajor.Notes[0].String, cMajor.Notes[0].Fret).Label);
+        Assert.Equal("E2", MusicTheory.NoteAt(cMajor.Notes[^1].String, cMajor.Notes[^1].Fret).Label);
+        // The top note is G5 on the 15th fret of the high E string.
+        Assert.Contains(cMajor.Notes, note => note.String == 1 && note.Fret == 15);
+        Assert.Contains(cMajor.Notes, note => note.String == 1 && note.Fret == 12);
+        Assert.Contains(cMajor.Notes, note => note.String == 6 && note.Fret == 0);
+        // More than one position window is used.
+        Assert.True(cMajor.Notes.Select(note => note.Fret).Distinct().Count() >= 12);
+
+        var gMajor = Ex("ridge-g-major-full");
+        Assert.Equal(43, gMajor.Notes.Count);
+        Assert.Equal(3, gMajor.Notes.Min(note => note.Fret));
+        Assert.Equal(15, gMajor.Notes.Max(note => note.Fret));
+        Assert.Equal("G2", MusicTheory.NoteAt(gMajor.Notes[0].String, gMajor.Notes[0].Fret).Label);
+        Assert.Equal("G5", MusicTheory.NoteAt(gMajor.Notes.Single(note => note.String == 1 && note.Fret == 15).String, 15).Label);
+
+        var pentatonic = Ex("tide-a-minor-pentatonic-full");
+        Assert.Equal(29, pentatonic.Notes.Count);
+        Assert.Equal(0, pentatonic.Notes.Min(note => note.Fret));
+        Assert.Equal(15, pentatonic.Notes.Max(note => note.Fret));
+        Assert.Equal(ScaleId.MinorPentatonic, pentatonic.ScaleId);
+        Assert.Equal("A2", MusicTheory.NoteAt(pentatonic.Notes[0].String, pentatonic.Notes[0].Fret).Label);
+        Assert.All(pentatonic.Notes, note =>
+            Assert.True(MusicTheory.IsInScale(MusicTheory.NoteAt(note.String, note.Fret).Pc, 9, ScaleId.MinorPentatonic)));
+    }
+
+    [Fact]
+    public void Caged_exercises_walk_the_five_shapes_up_the_neck()
+    {
+        var expectations = new (string Id, int MinFret, int MaxFret)[]
+        {
+            ("caged-c-shape", 0, 3),
+            ("caged-a-shape", 3, 5),
+            ("caged-g-shape", 5, 8),
+            ("caged-e-shape", 8, 10),
+            ("caged-d-shape", 10, 13),
+        };
+        foreach (var (id, minFret, maxFret) in expectations)
+        {
+            var exercise = Ex(id);
+            Assert.Equal(ExerciseCategory.Fretboard, exercise.Category);
+            Assert.Equal(4, exercise.Bars);
+            Assert.Equal(minFret, exercise.Notes.Min(note => note.Fret));
+            Assert.Equal(maxFret, exercise.Notes.Max(note => note.Fret));
+            Assert.Contains("CAGED", exercise.Tags);
+            Assert.Contains(exercise.Tags, tag => tag.EndsWith(" 型"));
+            // C major arpeggio: only chord tones C, E, G.
+            foreach (var note in exercise.Notes)
+            {
+                var pc = MusicTheory.NoteAt(note.String, note.Fret).Pc;
+                Assert.Contains(pc, new[] { 0, 4, 7 });
+            }
+            Assert.True(exercise.Notes.Count >= 32);
+        }
+
+        var full = Ex("caged-full-neck");
+        Assert.Equal(10, full.Bars);
+        Assert.Equal(80, full.Notes.Count);
+        Assert.Equal(0, full.Notes.Min(note => note.Fret));
+        Assert.Equal(13, full.Notes.Max(note => note.Fret));
+        // The first notes belong to the C shape, the last to the D shape.
+        Assert.True(full.Notes[0].Fret <= 3);
+        Assert.True(full.Notes[^1].Fret >= 10);
+        // Each shape occupies two bars and all five shapes appear.
+        Assert.Equal(5, Enumerable.Range(0, 5).Count(block =>
+            full.Notes.Any(note => note.Beat >= block * 8 && note.Beat < block * 8 + 8)));
+        // Root notes are played on the 5th, 6th and 4th strings across the shapes.
+        Assert.Contains(full.Notes, note => note.String == 5 && note.Fret == 3);
+        Assert.Contains(full.Notes, note => note.String == 6 && note.Fret == 8);
+        Assert.Contains(full.Notes, note => note.String == 4 && note.Fret == 10);
     }
 
     [Fact]
@@ -316,18 +405,21 @@ public class ExerciseLibraryTests
             ("nightflight-a-blues", 76, 12, true),
         };
 
-        Assert.Equal(expected.Length, ExerciseLibrary.All.Count);
+        // The original nine prototype exercises keep their exact data; the
+        // whole-neck and CAGED exercises are appended after them.
+        var prototype = ExerciseLibrary.All.Take(9).ToArray();
+        Assert.Equal(expected.Length, prototype.Length);
         for (var index = 0; index < expected.Length; index += 1)
         {
-            var exercise = ExerciseLibrary.All[index];
+            var exercise = prototype[index];
             Assert.Equal(expected[index].Id, exercise.Id);
             Assert.Equal(expected[index].Notes, exercise.Notes.Count);
             Assert.Equal(expected[index].Chords, exercise.Chords?.Count);
             Assert.Equal(expected[index].Featured, exercise.Featured);
         }
 
-        Assert.Equal(519, ExerciseLibrary.All.Sum(exercise => exercise.Notes.Count));
-        Assert.Equal(64, ExerciseLibrary.All.Sum(exercise => exercise.Chords?.Count ?? 0));
+        Assert.Equal(519, prototype.Sum(exercise => exercise.Notes.Count));
+        Assert.Equal(64, prototype.Sum(exercise => exercise.Chords?.Count ?? 0));
     }
 
     private sealed record ExpectedMeta(
@@ -381,11 +473,12 @@ public class ExerciseLibraryTests
                 "十二小节，一问一答", ["布鲁斯", "12 小节", "即兴", "A 小调"]),
         };
 
-        Assert.Equal(expected.Length, ExerciseLibrary.All.Count);
+        var prototype = ExerciseLibrary.All.Take(9).ToArray();
+        Assert.Equal(expected.Length, prototype.Length);
         for (var index = 0; index < expected.Length; index += 1)
         {
             var want = expected[index];
-            var actual = ExerciseLibrary.All[index];
+            var actual = prototype[index];
             Assert.Equal(want.Id, actual.Id);
             Assert.Equal(want.Title, actual.Title);
             Assert.Equal(want.Subtitle, actual.Subtitle);

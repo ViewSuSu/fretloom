@@ -20,12 +20,13 @@ public sealed class AtlasPage : UserControl
 
     private static readonly (string Label, string Short, int[]? Range)[] PositionPresets =
     [
-        ("全指板", "全部", null),
+        ("全指板 0–15", "全部", null),
         ("开放把位 0–4", "0–4", [0, 4]),
         ("第二把位 3–7", "3–7", [3, 7]),
         ("第三把位 5–9", "5–9", [5, 9]),
         ("第四把位 7–11", "7–11", [7, 11]),
-        ("高把位 9–12", "9–12", [9, 12]),
+        ("高把位 9–13", "9–13", [9, 13]),
+        ("超高把位 12–15", "12–15", [12, 15]),
     ];
 
     private readonly AppServices _services;
@@ -99,6 +100,7 @@ public sealed class AtlasPage : UserControl
         var modeButtons = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
         modeButtons.Children.Add(Ui.Btn("探索指板", _mode == "explore" ? "primary" : "secondary", "compass", () => SetMode("explore"), small: true));
         modeButtons.Children.Add(Ui.Btn("寻音挑战", _mode == "quiz" ? "primary" : "secondary", "target", () => SetMode("quiz"), small: true));
+        modeButtons.Children.Add(Ui.Btn("CAGED 记忆", "secondary", "map", () => _services.Navigate("/caged"), small: true));
         var actions = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         if (state.AtlasProgress.Rounds > 0)
             actions.Children.Add(Ui.BadgeWithIcon($"最佳 {state.AtlasProgress.BestScore}/10", "trophy", "sage"));
@@ -205,7 +207,7 @@ public sealed class AtlasPage : UserControl
         else
         {
             content.Children.Add(Ui.Divider(2, 0));
-            content.Children.Add(Ui.HStack(7, new IconControl("info", 14, Palette.AmberDeep), Ui.T($"挑战范围：{MusicTheory.ScaleLabel(_rootPc, _scaleId)} · {MusicTheory.Tunings[_tuning].Name} · 第 0–12 品。任意八度都算对。", 10.5, Palette.Muted, lineHeight: 1.5)));
+            content.Children.Add(Ui.HStack(7, new IconControl("info", 14, Palette.AmberDeep), Ui.T($"挑战范围：{MusicTheory.ScaleLabel(_rootPc, _scaleId)} · {MusicTheory.Tunings[_tuning].Name} · 第 0–15 品。任意八度都算对。", 10.5, Palette.Muted, lineHeight: 1.5)));
         }
         return Ui.Card(content, padding: 14, radius: 20);
     }
@@ -287,11 +289,11 @@ public sealed class AtlasPage : UserControl
         _nowHost = new ContentControl { Content = BuildNowPanel() };
         _root.Children.Add(_nowHost);
 
-        var notes = new AdaptiveGrid { MinItemWidth = 250, MaxColumns = 3, ColumnSpacing = 13, RowSpacing = 13 };
-        notes.Children.Add(BuildTipsCard());
-        notes.Children.Add(BuildPracticeCard(scale, pcs));
-        notes.Children.Add(BuildFurtherCard());
-        _root.Children.Add(notes);
+        // Keep the page focused on the map: one compact row for the two useful next actions.
+        var quick = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 8 };
+        quick.Children.Add(Ui.Btn($"听一遍 {MusicTheory.RootName(_rootPc)} {scale.Name}", "amber", "volume", () => _services.PlayClip(_services.Synth.RenderScale(scale.Intervals, _rootPc, 3)), small: true));
+        quick.Children.Add(Ui.Btn("风格乐句", "secondary", "music", () => _services.Navigate("/licks"), small: true));
+        _root.Children.Add(quick);
     }
 
     private static Control LegendDot(string label, string color, bool outlined, bool dashed = false)
@@ -463,23 +465,16 @@ public sealed class AtlasPage : UserControl
 
     private void BuildQuizSetup()
     {
-        var state = _services.State;
-        var head = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 16 };
-        var copy = Ui.VStack(4, Ui.Eyebrow("Find the Note"), Ui.Display("先选一种寻音方式", 27, lineHeight: 31), Ui.T("10 道题，不限时。答错会标出正确位置；完成后自动记录成绩。不需要一次满分，只要每次都比上次快一点。", 10.5, Palette.Muted, lineHeight: 1.65, maxWidth: 620));
-        head.Children.Add(copy);
-        var best = Ui.Card(Ui.HStack(7, new IconControl("trophy", 16, Palette.AmberDeep), Ui.T($"最佳 {state.AtlasProgress.BestScore}/10", 11, Palette.AmberInk, FontWeight.Bold, wrap: false)), padding: 10, radius: 13, background: Palette.AmberSoft, border: null);
-        best.VerticalAlignment = VerticalAlignment.Top;
-        Grid.SetColumn(best, 1);
-        head.Children.Add(best);
+        var copy = Ui.VStack(4, Ui.Display("先选一种寻音方式", 27, lineHeight: 31), Ui.T("10 道题，不限时。答错会标出正确位置；完成后自动记录成绩。", 10.5, Palette.Muted, lineHeight: 1.65, maxWidth: 620));
         var types = new AdaptiveGrid { MinItemWidth = 250, MaxColumns = 2, ColumnSpacing = 11, RowSpacing = 11 };
-        types.Children.Add(QuizTypeCard("name", "guitar", "音名寻位", "看到音名，在指板上找到它。从 12 个音名里随机抽 10 个，把「音名 → 位置」练成条件反射。"));
-        types.Children.Add(QuizTypeCard("degree", "sparkles", "级数寻位", $"看到「5 级」「♭3 级」，在 {MusicTheory.ScaleLabel(_rootPc, _scaleId)} 里找到它。把音阶级数与指板位置连起来，即兴时才能想哪弹哪。"));
+        types.Children.Add(QuizTypeCard("name", "guitar", "音名寻位", "看到音名，在 0–15 品整张指板上找到它。12 个音名里随机抽 10 个。"));
+        types.Children.Add(QuizTypeCard("degree", "sparkles", "级数寻位", $"看到「5 级」「♭3 级」，在 {MusicTheory.ScaleLabel(_rootPc, _scaleId)} 里找到它。"));
         var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Margin = new Thickness(0, 3, 0, 0) };
         foot.Children.Add(Ui.HStack(6, new IconControl("clock", 13, Palette.Muted), Ui.T("约 2 分钟 · 任意八度都算对", 10, Palette.Muted, wrap: false)));
         var start = Ui.Btn("开始 10 题挑战", "primary", "target", () => StartQuiz(_quizType), large: true);
         Grid.SetColumn(start, 1);
         foot.Children.Add(start);
-        _root.Children.Add(Ui.Card(Ui.VStack(14, head, types, Ui.Divider(2, 0), foot), padding: 23, radius: 24));
+        _root.Children.Add(Ui.Card(Ui.VStack(14, copy, types, Ui.Divider(2, 0), foot), padding: 23, radius: 24));
     }
 
     private Button QuizTypeCard(string type, string icon, string title, string desc)
@@ -639,7 +634,7 @@ public sealed class AtlasPage : UserControl
 
     private int PreviewMidiForPc(int pc)
     {
-        var positions = MusicTheory.FindFretPositions(pc, _tuning, 12);
+        var positions = MusicTheory.FindFretPositions(pc, _tuning, 15);
         if (positions.Count == 0) return 60;
         return positions.Select(position => MusicTheory.NoteAt(position.String, position.Fret, _tuning).Midi).OrderBy(midi => Math.Abs(midi - 57)).First();
     }

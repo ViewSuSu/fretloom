@@ -24,9 +24,12 @@ Fretloom 不是一个更大的曲库，也不是又一个「听音打分器」�
 | 模块 | 你能做什么 |
 | --- | --- |
 | **今日练习** | 每天三件小事（寻音、跟练、耳力）+ 连续打卡 + 今日目标环 + 最近 7 天节奏图；打开就知道今天练什么。 |
-| **指板地图** | 11 种音阶 × 12 个根音 × 4 种调弦，0–12 品完整指板；按音名 / 级数 / 音程查看，切换把位范围、显示外音；点任意品格听音并看音高。 |
+| **指板地图** | 11 种音阶 × 12 个根音 × 4 种调弦，0–15 品完整指板（低品到高品都在一张图上）；按音名 / 级数 / 音程查看，切换把位范围、显示外音；点任意品格听音并看音高。 |
 | **寻音挑战** | 10 题一轮，给出目标音名（或级数）在指板上找出来；答对绿、答错红并揭晓所有正确位置，记录连对、正确率与每个音名的强弱项。 |
-| **练习曲库** | 9 首原创指弹/音阶练习，覆盖 4 个方向、3 个难度；可搜索、按方向/难度筛选，每首都带目标、分步练法与指弹笔记。 |
+| **练习曲库** | 18 首原创指弹/音阶练习：9 首基础曲目 + 3 首 0–15 品全指板音阶 + 6 个 CAGED 例练；可搜索、按方向/难度筛选。 |
+| **CAGED 记忆** | 五型地图（C→A→G→E→D 在 0–15 品上的真实位置）+ 单型详情与例练 + 「认形状 / 记位置」两种记忆自测。 |
+| **乐句工坊** | 12 句常用乐句，分布鲁斯、摇滚、乡村、爵士、民谣指弹、放克六种风格；每句 4 小节，带六线谱、示范与跟练入口。 |
+| **转调练习** | 选一句乐句、换一个调：算清移动几品，再听原调与转调后的整段 TAB，把「CAGED 形状在琴颈上整体平移」练成直觉。 |
 | **跟练播放器** | 六线谱 + 实时高亮 + 当前位置指板；听示范 / 跟弹两种模式；预备拍、节拍器、伴奏开关；50%–100% 变速、±BPM、循环片段、空格播放/暂停；练完记录用时、速度与完成次数。 |
 | **节奏工坊** | 40–220 BPM 节拍器，4/4、3/4、6/8、2/4 拍号；四分/八分/三连音/十六分细分；重音开关、Tap 测速、速度预设、计时与练习记录。 |
 | **耳力训练** | 音程听辨（11 种）、听音辨名（C 大调 7 个音名）、音阶度数（1–7 级）三种模式；每轮 10 题，即时反馈、逐题回顾、正确率与分模式档案。 |
@@ -36,7 +39,9 @@ Fretloom 不是一个更大的曲库，也不是又一个「听音打分器」�
 | **学习档案** | 累计时长、连续/最长打卡、练习次数、寻音与耳力正确率、近 7 天柱图、最近练习；昵称、每日目标、音量；JSON 导出/导入与重置。 |
 | **跨端** | Windows / Linux / macOS 桌面端 + Android APK + iOS 模拟器包；窄屏自动切换为顶栏 + 底部五个 Tab，390 px 手机宽度可用。 |
 
-### 九首原创练习
+### 18 首内置练习
+
+#### 9 首基础曲目（原创）
 
 | # | 曲名 | 主题 | 难度 / BPM | 调弦 |
 | --- | --- | --- | --- | --- |
@@ -52,6 +57,40 @@ Fretloom 不是一个更大的曲库，也不是又一个「听音打分器」�
 
 每首练习包含完整六线谱（节奏、和弦、右手指法、击勾滑与泛音标记）、建议 BPM、分步练习与可循环片段。
 
+#### 3 首全指板音阶：从低品一路延展到高品，不限某个把位
+
+| 曲名 | 主题 | 难度 / BPM | 音域 |
+| --- | --- | --- | --- |
+| 长阶 | C 大调全指板音阶（三音一弦） | 进阶 · 72 | 6 弦空弦 E2 → 1 弦 15 品 G5 → 原路返回 |
+| 山脊 | G 大调全指板音阶（三音一弦） | 进阶 · 76 | 6 弦 3 品 G2 → 1 弦 15 品 G5 → 原路返回 |
+| 潮汐 | A 小调五声音阶全指板 | 进阶 · 72 | 5 弦空弦 A2 → 1 弦 15 品 → 原路返回 |
+
+指板地图同样覆盖 **0–15 品**，把位只是可选的观察窗口；音阶练习本身就是「每三四个音换一次窗口」，把整条琴颈连成一条路线。
+
+#### 6 个 CAGED 例练
+
+| 曲名 | 形状 / 位置 | 说明 |
+| --- | --- | --- |
+| C 型 · 开放把位琶音 | C 型 · 0–3 品 | 5 弦 3 品、2 弦 1 品两个根音，C–E–G 分解琶音 |
+| A 型 · 3–5 品琶音 | A 型 · 3–5 品 | 5 品小横按，根音 5 弦 3 品 / 2 弦 5 品 |
+| G 型 · 5–8 品琶音 | G 型 · 5–8 品 | 六根弦全用，根音 6 弦 8 品 / 1 弦 8 品 |
+| E 型 · 8–10 品琶音 | E 型 · 8–10 品 | 8 品大横按，根音 6 弦 8 品 / 1 弦 8 品 |
+| D 型 · 10–13 品琶音 | D 型 · 10–13 品 | 只弹 4–1 弦，根音 4 弦 10 品 / 2 弦 13 品 |
+| 五型贯通 | C → A → G → E → D · 0–13 品 | 同一个 C 大三和弦从开放把位一路弹到 13 品，每两小节换一型 |
+
+### 乐句工坊：12 句分风格乐句
+
+| 风格 | 乐句 | 调式 / 音域 |
+| --- | --- | --- |
+| 布鲁斯 | 蓝调起手式 · 蓝调回旋 | A 小调布鲁斯 · 0–10 品 / 2–8 品，♭5 经过音 |
+| 摇滚 | 五声冲刺 · 双音推进 | E 小调五声 · 0–12 品跑动 / 5–12 品双音 |
+| 乡村 | 乡村双音 · 班卓轮指 | G 大调击勾弦 · 0–7 品；C 大调跨弦轮指 · 3–12 品 |
+| 爵士 | 爵士 II–V · 七和弦分解 | Dm7–G7–Cmaj7 · 3–10 品；Cmaj7–Am7–Dm7–G7 · 4–10 品 |
+| 民谣指弹 | Travis 小句 · DADGAD 涟漪 | C 大调交替低音 · 0–7 品；DADGAD 泛音 · 0–12 品 |
+| 放克 | E9 切分 · Dorian 切分 | E Mixolydian · 0–12 品；D Dorian · 5–10 品 |
+
+每句都是 4 小节的真实练习对象：可直接听示范、看六线谱、进跟练播放器，或送去转调练习。
+
 ---
 
 ## 截图
@@ -65,6 +104,12 @@ Fretloom 不是一个更大的曲库，也不是又一个「听音打分器」�
 | ![耳力](docs/shots/ear-feedback.png) | ![节拍器](docs/shots/rhythm-running.png) |
 | **和弦词典** | **进阶路径** |
 | ![和弦](docs/shots/chords.png) | ![路径](docs/shots/plan.png) |
+| **CAGED 记忆 · 五型地图** | **CAGED 记忆自测** |
+| ![CAGED 记忆](docs/shots/caged.png) | ![CAGED 自测](docs/shots/caged-quiz.png) |
+| **乐句工坊 · 分风格乐句** | **转调练习 · 算清移动几品** |
+| ![乐句工坊](docs/shots/licks.png) | ![转调练习](docs/shots/transpose-answered.png) |
+| **全指板音阶 · 长阶（0–15 品）** | **CAGED 例练 · E 型琶音** |
+| ![全指板音阶](docs/shots/practice-fullneck.png) | ![CAGED 例练](docs/shots/practice-caged.png) |
 
 <p align="center">
   <img src="docs/shots/mobile-dashboard.png" width="24%" alt="手机端今日练习" />
@@ -108,10 +153,10 @@ dotnet run --project Fretloom.Desktop -- --route=/atlas
 dotnet run --project Fretloom.Desktop -- --route=/practice/fingerprint-travis
 ```
 
-启动后可用路由：`/`（今日）、`/atlas`、`/atlas?mode=quiz`、`/library`、`/practice/{id}`、`/toolbox`、`/rhythm`、`/ear`、`/ear?mode=interval|note|degree`、`/chords`、`/plan`、`/profile`。应用内导航使用状态路由，命令行 `--route=` 仅用于指定初始页。
+启动后可用路由：`/`（今日）、`/atlas`、`/atlas?mode=quiz`、`/caged`、`/licks`、`/transpose`、`/library`、`/practice/{id}`、`/toolbox`、`/rhythm`、`/ear`、`/ear?mode=interval|note|degree`、`/chords`、`/plan`、`/profile`。应用内导航使用状态路由，命令行 `--route=` 仅用于指定初始页。
 
 ```bash
-# 运行核心测试（227 个）
+# 运行核心测试（238 个）
 dotnet test Fretloom.Core.Tests
 
 # 只构建共享 UI（不依赖移动端 workload）
@@ -139,7 +184,7 @@ Avalonia Browser 工程（`Fretloom.Browser`）保留在解决方案中作为实
 
 ```
 Fretloom.Core           纯 C# 领域层：乐理、数据、状态、音频合成（无 UI 依赖）
-Fretloom.Core.Tests     xUnit 测试：乐理 / 9 首练习数据 / 和弦 / 路径 / 状态 / 合成 / 日期
+Fretloom.Core.Tests     xUnit 测试：乐理 / 18 首练习 + 12 句乐句 / 和弦 / 路径 / 状态 / 合成 / 日期
 Fretloom                共享 Avalonia 12 UI 库（net10.0）：主题、自绘控件、10 个页面
 Fretloom.Desktop        桌面入口（Windows / Linux / macOS）
 Fretloom.Android        Android 入口（net10.0-android）
@@ -163,10 +208,11 @@ Fretloom.Browser        Avalonia Browser 实验入口
 dotnet test Fretloom.Core.Tests -c Release
 ```
 
-共 **227** 个 xUnit 用例，覆盖：
+共 **238** 个 xUnit 用例，覆盖：
 
 - `MusicTheoryTests`：11 种音阶、音名拼写、4 种调弦、指板音高、寻位、拍号换算、频率与时间格式；
-- `ExerciseLibraryTests`：9 首练习的结构、音符顺序、节奏、调弦、数据完整性；
+- `ExerciseLibraryTests`：18 首练习的结构、音符顺序、节奏、调弦、数据完整性，全指板音阶从低品到 15 品的跨度，CAGED 五型逐型上行；
+- `LickLibraryTests`：12 句乐句 / 6 种风格、调式与技巧、覆盖 0–15 品；
 - `ChordLibraryTests` / `PlanLibraryTests`：21 个和弦与 CAGED 五型、4 阶段 12 任务与里程碑判定；
 - `AppStoreTests`：练习/寻音/耳力/节奏记录、路径勾选、持久化、导入导出、损坏存档、重置、历史上限；
 - `GuitarSynthTests`：WAV 头、时长、音量、技巧、扫弦/分解差异、节拍器细分、预备拍与练习片段；
@@ -182,7 +228,7 @@ UI 层另用真实窗口截图与点击脚本（`scripts/capture_window.py`、`s
 
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
-| [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | Linux + Windows 跑 227 个核心测试；Linux 构建共享 UI 与桌面发布冒烟；Android 调试 APK 冒烟。 |
+| [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | Linux + Windows 跑 238 个核心测试；Linux 构建共享 UI 与桌面发布冒烟；Android 调试 APK 冒烟。 |
 | [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签、手动（可填版本） | 测试 → 并行构建 Windows x64、Linux x64、macOS arm64 + x64、Android APK、iOS 模拟器（+ 未签名真机包）→ **同一个 GitHub Release** 上传全部文件与 `SHA256SUMS.txt`。 |
 | [`pages.yml`](.github/workflows/pages.yml) | push `main`、手动 | 把 `site/` 的产品落地页发布到 GitHub Pages。 |
 

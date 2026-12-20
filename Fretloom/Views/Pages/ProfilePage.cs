@@ -70,7 +70,6 @@ public sealed class ProfilePage : UserControl
         var side = new StackPanel { Orientation = Orientation.Vertical, Spacing = 20 };
         side.Children.Add(BuildSettingsCard(state));
         side.Children.Add(BuildDataCard());
-        side.Children.Add(BuildAboutCard());
 
         var split = new SplitLayout { SideWidth = 350, Gap = 18, Breakpoint = 880 };
         split.Children.Add(main);
@@ -522,6 +521,8 @@ public sealed class ProfilePage : UserControl
         SessionType.Atlas => ("target", Palette.Forest, Palette.ForestSoft),
         SessionType.Ear => ("ear", Palette.ClayInk, Palette.ClaySoft),
         SessionType.Rhythm => ("metronome", "#8A611C", "#F3E6C8"),
+        SessionType.Caged => ("guitar", "#38533E", Palette.Sage),
+        SessionType.Transpose => ("compass", "#8A611C", "#F3E6C8"),
         SessionType.Chord => ("chords", "#38533E", Palette.Sage),
         SessionType.Plan => ("map", Palette.InkSoft, Palette.PaperDeep),
         _ => ("activity", Palette.InkSoft, Palette.PaperDeep),

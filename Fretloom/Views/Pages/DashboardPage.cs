@@ -41,11 +41,6 @@ public sealed class DashboardPage : UserControl
         var goalProgress = Math.Clamp(todaySeconds / Math.Max(1, goalSeconds), 0, 1);
         var todaySessions = state.Sessions.Where(session => session.Date == todayKey).ToList();
         var streak = DateHelpers.CalculateStreak(state.Sessions, now);
-        var bestStreak = DateHelpers.CalculateBestStreak(state.Sessions);
-        var totalSeconds = DateHelpers.TotalSeconds(state.Sessions);
-        var atlasAccuracy = state.AtlasProgress.TotalQuestions > 0
-            ? (int)Math.Round(100.0 * state.AtlasProgress.TotalCorrect / state.AtlasProgress.TotalQuestions)
-            : (int?)null;
         var week = DateHelpers.LastNDays(7, now);
         var secondsByDate = DateHelpers.SecondsByDate(state.Sessions);
         var weekSeconds = week.Sum(day => secondsByDate.GetValueOrDefault(day.Key));
@@ -60,8 +55,6 @@ public sealed class DashboardPage : UserControl
         var currentStageInfo = stageProgress.FirstOrDefault(entry => !entry.Complete);
         if (currentStageInfo.Stage is null) currentStageInfo = stageProgress[^1];
         var nextItem = currentStageInfo.Stage.Items.FirstOrDefault(item => !PlanLibrary.IsItemDone(item, state.PlanProgress)) ?? currentStageInfo.Stage.Items[0];
-        var completedPlan = PlanLibrary.Items.Count(item => PlanLibrary.IsItemDone(item, state.PlanProgress));
-
         var exerciseItems = PlanLibrary.Items.Where(item => item.Kind == PlanItemKind.Exercise).ToList();
         string ExerciseIdOf(PlanItem item) => item.Milestone?.Replace("exercise:", "") ?? "";
         var dailyExerciseItem =
@@ -89,16 +82,13 @@ public sealed class DashboardPage : UserControl
         };
 
         _root.Children.Add(BuildHero(state, now, todaySeconds, goalSeconds, goalProgress, streak, weekSeconds, primaryRoute, primaryLabel, allPlanDone, nextItem));
-        _root.Children.Add(BuildStats(todaySeconds, state.Profile.DailyGoalMin, streak, bestStreak, totalSeconds, state.Sessions.Count, atlasAccuracy, state.AtlasProgress.Rounds));
 
         var left = new StackPanel { Spacing = 16 };
         left.Children.Add(BuildToday(tasks, doneTasks));
-        left.Children.Add(BuildContinue(featuredExercise, featuredProgress, state.LastExerciseId is not null));
-        left.Children.Add(BuildTools());
+        if (state.LastExerciseId is not null) left.Children.Add(BuildContinue(featuredExercise, featuredProgress, true));
 
         var right = new StackPanel { Spacing = 16 };
         right.Children.Add(BuildWeek(weekBars, weekSeconds, state.Profile.DailyGoalMin, week));
-        right.Children.Add(BuildPath(currentStageInfo, completedPlan, state));
         right.Children.Add(BuildRecent(state, todayKey));
 
         _root.Children.Add(new SplitLayout
@@ -451,6 +441,8 @@ public sealed class DashboardPage : UserControl
                     SessionType.Atlas => "target",
                     SessionType.Ear => "headphones",
                     SessionType.Rhythm => "metronome",
+                    SessionType.Caged => "guitar",
+                    SessionType.Transpose => "compass",
                     _ => "sparkles",
                 };
                 var iconBox = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(10), Background = Palette.Brush(Palette.AmberSoft), Child = new IconControl(icon, 15, Palette.AmberDeep) };
