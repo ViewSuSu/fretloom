@@ -208,12 +208,17 @@ jobs:
   ios:
     name: iOS simulator + unsigned device app
     needs: test
-    runs-on: macos-15
+    # Xcode 26.x is required by the .NET 10 iOS workload; macos-26 ships it.
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          dotnet --version
       - name: Install iOS workload
         run: dotnet workload install ios || sudo env "PATH=$PATH" dotnet workload install ios
       - name: Build simulator app
