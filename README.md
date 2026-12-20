@@ -294,6 +294,8 @@ git push origin v1.0.1
 
 [MIT](LICENSE) © 2026 苏畅 (ViewSuSu)。内置练习曲、乐理数据与文案均为本项目原创；竞品调研中的引用内容版权归原作者所有。
 
+Linux 发布包内嵌两份第三方组件：**Noto Sans SC / Noto Serif SC**（SIL Open Font License 1.1，见 [`Fretloom.Desktop/Assets/Fonts/OFL.txt`](Fretloom.Desktop/Assets/Fonts/OFL.txt)）与 **SDL 2.0.10** 音频库（zlib license，见 [`Fretloom.Desktop/Native/linux-x64/SDL2-LICENSE.txt`](Fretloom.Desktop/Native/linux-x64/SDL2-LICENSE.txt)）；解压后的 `licenses/` 目录同时附带这两份许可文本。SDL2 的构建脚本见 [`scripts/build-linux-sdl2.sh`](scripts/build-linux-sdl2.sh)。
+
 ---
 
 <p align="center"><sub>Fretloom 弦迹 · 把指板，练成你的地图 · Made with Avalonia + C#</sub></p>

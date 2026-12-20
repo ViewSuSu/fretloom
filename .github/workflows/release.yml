@@ -14,6 +14,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
 env:
   DOTNET_VERSION: '10.0.x'
   DOTNET_NOLOGO: 'true'
@@ -24,6 +28,7 @@ jobs:
   test:
     name: Core tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -38,8 +43,8 @@ jobs:
 
   windows:
     name: Windows x64 portable
-    needs: test
     runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -66,12 +71,13 @@ jobs:
         with:
           name: Fretloom-windows-x64
           path: Fretloom-windows-x64.zip
+          compression-level: 0
           if-no-files-found: error
 
   linux:
     name: Linux x64 desktop
-    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -125,32 +131,38 @@ jobs:
         with:
           name: Fretloom-linux-x64
           path: Fretloom-linux-x64.tar.gz
+          compression-level: 0
           if-no-files-found: error
 
   macos:
-    name: macOS universal (arm64 + x64)
-    needs: test
+    name: macOS ${{ matrix.arch }}
     runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [arm64, x64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Publish and bundle macOS apps
+      - name: Publish and bundle macOS app
         shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           VERSION_NUM="${RELEASE_VERSION#v}"
-          for ARCH in arm64 x64; do
-            RID="osx-${ARCH}"
-            dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r "$RID" \
-              --self-contained true -p:DebugType=none -p:DebugSymbols=false -o "publish/$RID"
-            STAGE="publish/bundle-$ARCH"
-            rm -rf "$STAGE"
-            APP="$STAGE/Fretloom.app"
-            mkdir -p "$APP/Contents/MacOS"
-            cp -R "publish/$RID/." "$APP/Contents/MacOS/"
-            cat > "$APP/Contents/Info.plist" <<EOF
+          RID="osx-${ARCH}"
+          dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r "$RID" \
+            --self-contained true -p:DebugType=none -p:DebugSymbols=false -o "publish/$RID"
+          STAGE="publish/bundle-$ARCH"
+          rm -rf "$STAGE"
+          APP="$STAGE/Fretloom.app"
+          mkdir -p "$APP/Contents/MacOS"
+          cp -R "publish/$RID/." "$APP/Contents/MacOS/"
+          cat > "$APP/Contents/Info.plist" <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -168,24 +180,22 @@ jobs:
           </dict>
           </plist>
           EOF
-            chmod +x "$APP/Contents/MacOS/Fretloom.Desktop"
-            # Ad-hoc signature lets the app run locally on the build machine; public
-            # distribution still requires Developer ID signing + notarization.
-            codesign --force --deep --sign - "$APP" || true
-            (cd "$STAGE" && ditto -c -k --sequesterRsrc --keepParent Fretloom.app "../../Fretloom-macos-${ARCH}.zip")
-          done
+          chmod +x "$APP/Contents/MacOS/Fretloom.Desktop"
+          # Ad-hoc signature lets the app run locally on the build machine; public
+          # distribution still requires Developer ID signing + notarization.
+          codesign --force --deep --sign - "$APP" || true
+          (cd "$STAGE" && ditto -c -k --sequesterRsrc --keepParent Fretloom.app "../../Fretloom-macos-${ARCH}.zip")
       - uses: actions/upload-artifact@v4
         with:
-          name: Fretloom-macos
-          path: |
-            Fretloom-macos-arm64.zip
-            Fretloom-macos-x64.zip
+          name: Fretloom-macos-${{ matrix.arch }}
+          path: Fretloom-macos-${{ matrix.arch }}.zip
+          compression-level: 0
           if-no-files-found: error
 
   android:
     name: Android APK
-    needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -220,13 +230,14 @@ jobs:
         with:
           name: Fretloom-android
           path: Fretloom-android.apk
+          compression-level: 0
           if-no-files-found: error
 
   ios:
     name: iOS simulator app (arm64)
-    needs: test
     # Xcode 26.x is required by the .NET 10 iOS workload; macos-26 ships it.
     runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -259,9 +270,15 @@ jobs:
           # The runner's Xcode is 26.6 while the net10.0 iOS SDK pack is built for
           # Xcode 26.0; a newer Xcode is backwards compatible, so skip the strict
           # exact-version gate (E0191) instead of downgrading Xcode.
+          #
+          # Training the ILLink trimmer for the simulator arm64 build takes ~7
+          # minutes on GitHub runners (the only slow step in the whole matrix).
+          # Simulator apps are sandboxed dev artifacts, so skip IL stripping:
+          # MtouchLink=None sets TrimMode=copy. This turns the iOS job from
+          # ~8 min into ~1 min at the cost of a larger simulator zip.
           dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios26.0 \
             -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false -p:ArchiveOnBuild=false \
-            -p:ValidateXcodeVersion=false
+            -p:ValidateXcodeVersion=false -p:MtouchLink=None
           APP=$(find Fretloom.iOS/bin/Release/net10.0-ios26.0/iossimulator-arm64 -name '*.app' -type d | head -n 1)
           if [ -z "$APP" ]; then echo "Simulator .app not found"; find Fretloom.iOS/bin/Release -type d | head -n 30 || true; exit 1; fi
           echo "APP=$APP" >> "$GITHUB_ENV"
@@ -271,12 +288,16 @@ jobs:
         with:
           name: Fretloom-ios-simulator
           path: Fretloom-ios-simulator-arm64.zip
+          compression-level: 0
           if-no-files-found: error
 
   release:
     name: Publish GitHub Release
-    needs: [windows, linux, macos, android, ios]
+    # Builds run in parallel with the tests; the release still only happens when
+    # every platform and the test suite have succeeded.
+    needs: [test, windows, linux, macos, android, ios]
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

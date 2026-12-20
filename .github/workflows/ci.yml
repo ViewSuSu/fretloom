@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   DOTNET_VERSION: '10.0.x'
   DOTNET_NOLOGO: 'true'
@@ -18,6 +22,7 @@ jobs:
   core:
     name: Core tests · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -35,13 +40,12 @@ jobs:
   desktop-linux:
     name: Desktop smoke build · Linux
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
-      - name: Build UI
-        run: dotnet build Fretloom/Fretloom.csproj -c Release
       - name: Publish Linux desktop (smoke)
         run: dotnet publish Fretloom.Desktop/Fretloom.Desktop.csproj -c Release -r linux-x64 --self-contained true -p:DebugType=none -o publish/linux-x64
       - name: Headless smoke test (bundled fonts + bundled SDL2 audio)
@@ -67,6 +71,7 @@ jobs:
   android:
     name: Android debug APK smoke build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

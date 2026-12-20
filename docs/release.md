@@ -10,20 +10,38 @@ git push origin v1.0.1
         │
         ▼
 release.yml
-  test (ubuntu) ── 238 个核心测试
-      ├── windows (windows-latest)  → Fretloom-windows-x64.zip
-      ├── linux   (ubuntu-latest)   → Fretloom-linux-x64.tar.gz
-      ├── macos   (macos-15)        → Fretloom-macos-arm64.zip + Fretloom-macos-x64.zip
-      ├── android (ubuntu-latest)   → Fretloom-android.apk
-      └── ios     (macos-26)        → Fretloom-ios-simulator-arm64.zip
+  ┌─ test    (ubuntu)        238 个核心测试
+  ├─ windows (windows-latest) → Fretloom-windows-x64.zip
+  ├─ linux   (ubuntu-latest)  → Fretloom-linux-x64.tar.gz
+  ├─ macos   (macos-15 × 2)   → Fretloom-macos-arm64.zip / Fretloom-macos-x64.zip
+  ├─ android (ubuntu-latest)  → Fretloom-android.apk
+  └─ ios     (macos-26)       → Fretloom-ios-simulator-arm64.zip
+          （上面 7 个 job 同时在跑，互不等待）
                   │
                   ▼
-  release (ubuntu) ── 下载全部 artifact → SHA256SUMS.txt → softprops/action-gh-release 创建 Release
+  release (ubuntu) needs: [test, windows, linux, macos, android, ios]
+      下载全部 artifact → SHA256SUMS.txt → softprops/action-gh-release 创建 Release
 ```
 
-- 每个构建 job 都 `needs: test`；`release` job 等五个平台全部成功后才运行，因此不会出现只发布了一半的版本。
+- **测试与构建并发**：5 个平台 job 不再 `needs: test`，而是和测试同一时刻启动；只有 `release` job 同时需要 `test` 与全部平台成功，因此不会出现测试挂了还发版、或只发布了一半的版本。
+- **macOS 拆成并行 matrix**：`arm64` 与 `x64` 各自一个 job（`matrix.arch`），不再在同一个 job 里串行循环；两个 job 都失败也不互相中断（`fail-fast: false`）。
 - 也可以手动触发：Actions → **Release all platforms** → Run workflow，填写 `version`（例如 `v1.0.1`）。手动触发同样会创建 / 更新对应 tag 的 Release（`target_commitish` 为当前提交）。
 - 每个 job 都上传 workflow artifact；即使只想下载某一平台，也可以在 Actions 运行的 Artifacts 区域单独下载。
+- 每个 job 都有 `timeout-minutes`，卡死会明确失败而不是拖到 6 小时默认超时。
+
+### 速度优化（2026-12）
+
+发布矩阵里唯一的长尾是 iOS 的 **IL stripping（ILLink）**：`Build simulator app` 大约 7 分 36 秒，其中 6 分 55 秒花在 `IL stripping assemblies`；其他平台每个只要 1–2.5 分钟。针对性的处理：
+
+- **iOS 模拟器包跳过 IL 裁剪**：构建命令加 `-p:MtouchLink=None`（SDK 的 `Xamarin.Shared.Sdk.Trimming.props` 会把它映射为 `TrimMode=copy`，见 `Microsoft.iOS.Sdk.net10.0_26.0`）。模拟器包只是开发预览、且本来就未签名，跳过裁剪可把 iOS job 从约 8 分钟压到约 1–2 分钟；代价是 zip 变大（未裁剪的 BCL）。
+- **平台与测试并发**（上面）：不再串行等待 `test`。
+- **macOS 双架构并行**（上面）。
+- **上传不二次压缩**：5 个平台的上传步骤都设 `compression-level: 0`（zip / tar.gz / apk 本身已压缩，避免 `upload-artifact` 再压一遍浪费 CPU）。
+- **CI 自动取消过期运行**：`ci.yml` 与 `pages.yml` 加 `concurrency` + `cancel-in-progress: true`，连续 push 时旧的运行自动让路；release 用 `cancel-in-progress: false`，避免把正在发布的版本打断。
+- **去掉重复构建**：CI 的 Linux job 删掉单独的 `Build UI` 步骤（随后的 `dotnet publish` 已包含它）。
+
+改动前（v1.0.1 首次运行）：`Core tests` 约 0.5 分钟，Windows 1.1 分钟，macOS 1.1 分钟，Linux 1.1 分钟，Android 2.4 分钟，**iOS 约 8.3 分钟**，Release 1 分钟 → 总计约 10 分钟。
+改动后见 Actions 中 **Release all platforms** 的运行摘要（预期总时长约 3–4 分钟，由最慢的平台或 release job 决定）。
 
 ### 本地模拟发布（不经过 GitHub）
 
@@ -59,7 +77,7 @@ dotnet publish Fretloom.Android -c Release -f net10.0-android -p:AndroidPackageF
 
 - 自包含发布，`tar.gz` 内含 `Fretloom.Desktop`、.NET 运行时与 `Fretloom.desktop` 启动器；**用户无需安装 .NET、字体、ffmpeg 或 ICU**。
 - **中文字体内嵌**：`Fretloom.Desktop/Assets/Fonts/` 下的 Noto Sans SC / Noto Serif SC（SIL OFL，共约 46 MB）以 `AvaloniaResource` 编入程序集；`Theme.cs` 在 Linux 上把 `AppTheme.Sans` / `Display` 指向 `avares://` 字体，`Program.cs` 同时设置 `FontManagerOptions` 的默认字体与回退。Linux 上 `FitLineHeight` 会把行高保底到 1.45 em（Noto 的 ascender + descender 约 1.45 em），避免大标题被裁切。Windows / macOS 仍用系统字体与原始行高。
-- **音频内嵌 SDL2**：`Fretloom.Desktop/Native/linux-x64/libSDL2-2.0.so.0`（1.1 MB，由 Ubuntu 20.04 + GCC 9 从 SDL 2.0.10 源码以 `--disable-video ... --enable-alsa-shared --enable-pulseaudio-shared` 构建，只需 glibc 2.29）会被复制到发布目录；`Sdl2AudioBackend` 用 P/Invoke 直接播放合成 PCM。SDL 在运行时动态加载 ALSA / PulseAudio，并带 disk / dummy 驱动；打不开声卡时自动退回 `ProcessAudioBackend`（`afplay` / `ffplay` / `mpv` / `paplay` / `aplay`），仍不行就静音计时。用户不需要安装任何播放器。
+- **音频内嵌 SDL2**：`Fretloom.Desktop/Native/linux-x64/libSDL2-2.0.so.0`（1.1 MB，由 Ubuntu 20.04 + GCC 9 从 SDL 2.0.10 源码以 `--disable-video ... --enable-alsa-shared --enable-pulseaudio-shared` 构建，只需 glibc 2.29）会被复制到发布目录；`Sdl2AudioBackend` 用 P/Invoke 直接播放合成 PCM。SDL 在运行时动态加载 ALSA / PulseAudio，并带 disk / dummy 驱动；打不开声卡时自动退回 `ProcessAudioBackend`（`afplay` / `ffplay` / `mpv` / `paplay` / `aplay`），仍不行就静音计时。用户不需要安装任何播放器。重建方式：`SDL2_OUT=.tmp-sdl-out bash scripts/build-linux-sdl2.sh`（Docker + Ubuntu 20.04；需联网 apt 源）。
 - **不依赖 ICU**：Linux RID 设置 `<InvariantGlobalization>true</InvariantGlobalization>`；`Draw.Culture` 在取不到 `zh-CN` 时回退 `InvariantCulture`。
 - **图形库仍是系统前提**：只依赖桌面发行版自带的 X11/XWayland 与 fontconfig 基础库；发布包不包含 display server。已在一个没有中文字体、没有 ffmpeg/ffplay、没有音频播放器的 Ubuntu 24.04 容器里（Xvfb 无头启动，仅补装图形库与 fontconfig）实测启动并渲染中文，截图见 `docs/shots/linux.png`。
 - 未打包 AppImage / Flatpak / Snap；需要时可在现有二进制外套 AppImage 工具。
