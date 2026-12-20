@@ -16,7 +16,6 @@ release.yml
       ├── macos   (macos-15)        → Fretloom-macos-arm64.zip + Fretloom-macos-x64.zip
       ├── android (ubuntu-latest)   → Fretloom-android.apk
       └── ios     (macos-26)        → Fretloom-ios-simulator-arm64.zip
-                                        (+ Fretloom-ios-arm64-unsigned.zip，若可构建)
                   │
                   ▼
   release (ubuntu) ── 下载全部 artifact → SHA256SUMS.txt → softprops/action-gh-release 创建 Release
@@ -113,7 +112,7 @@ dotnet publish Fretloom.Android -c Release -f net10.0-android \
 
 - 目标 `net10.0-ios26.0`（iOS 26.0 SDK 包），最低 iOS 13.0，`CFBundleIdentifier=app.fretloom.mobile`，显示名 `Fretloom 弦迹`，支持 iPhone 与 iPad 全方向。
 - 发布流程在 **macos-26** runner（Xcode 26）上构建：该 runner 上的默认 .NET SDK 是 11，且 `dotnet workload install ios` 默认会装要求 Xcode 27 的 iOS 27 工作负载。因此 iOS job 会在工作区写入临时 `global.json` 把 SDK 固定到 `10.0.405`，并显式 `-f net10.0-ios26.0` 选择随 .NET 10 工作负载安装的 iOS 26.0 SDK 包（`Microsoft.iOS.Sdk.net10.0_26.0`，推荐 Xcode 26.0）。runner 的默认 Xcode 是 26.6；同主版本、较新的 Xcode 向下兼容，因此构建时传 `-p:ValidateXcodeVersion=false` 跳过「必须精确 26.0」的 E0191 检查。本地若装的是 Xcode 26.0 则无需该参数。
-- 发布流程构建 **模拟器包**：`RuntimeIdentifier=iossimulator-arm64`、`EnableCodeSigning=false`，把 `.app` 打成 `Fretloom-ios-simulator-arm64.zip`。可在 Apple Silicon Mac 上用 Xcode 的 Simulator 安装运行：
+- 发布流程只构建 **模拟器包**：`RuntimeIdentifier=iossimulator-arm64`、`EnableCodeSigning=false`，把 `.app` 打成 `Fretloom-ios-simulator-arm64.zip`。可在 Apple Silicon Mac 上用 Xcode 的 Simulator 安装运行：
 
 ```bash
 unzip Fretloom-ios-simulator-arm64.zip
@@ -123,8 +122,7 @@ xcrun simctl install booted Fretloom.app
 xcrun simctl launch booted app.fretloom.mobile
 ```
 
-- 同时会尽力构建未签名的真机包 `ios-arm64`（`continue-on-error`）；成功时发布 `Fretloom-ios-arm64-unsigned.zip`。未签名 `.app` 不能直接装到真机。
-- **真机 / TestFlight / App Store 需要 Apple Developer 账号**（$99/年）。在 macOS runner 上配置证书与 provisioning profile 后，把 `ios` job 改为签名构建（示例）：
+- 未签名真机包不会自动发布（苹果不允许未签名安装，且真机构建耗时很长）。**真机 / TestFlight / App Store 需要 Apple Developer 账号**（$99/年）。在 macOS runner 上配置证书与 provisioning profile 后，把 `ios` job 改为签名构建（示例）：
 
 ```bash
 # secrets: IOS_CERT_P12_BASE64, IOS_CERT_PASSWORD, IOS_PROVISION_BASE64, IOS_TEAM_ID
@@ -158,7 +156,6 @@ Fretloom-macos-arm64.zip
 Fretloom-macos-x64.zip
 Fretloom-android.apk
 Fretloom-ios-simulator-arm64.zip
-Fretloom-ios-arm64-unsigned.zip     （可选，若未签名真机构建成功）
 SHA256SUMS.txt
 ```
 

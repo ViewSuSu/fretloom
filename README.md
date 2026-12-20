@@ -136,7 +136,7 @@ Fretloom 不是一个更大的曲库，也不是又一个「听音打分器」�
 | iOS / iPadOS | `Fretloom-ios-simulator-arm64.zip` | Apple Silicon Mac 的 Xcode 模拟器包，用于预览与开发验证。**iOS 真机 / App Store 需要 Apple 开发者证书签名**，见下文。 |
 | 校验 | `SHA256SUMS.txt` | 所有发布文件的 SHA-256。 |
 
-> **关于 iOS 真机**：苹果要求真机安装必须使用 Apple Developer 证书与描述文件签名，这无法由公共仓库代签。发布流程会构建模拟器 `.app`；若构建成功还会额外附带 `Fretloom-ios-arm64-unsigned.zip`（未签名真机包，需用你自己的证书重签）。签名步骤见 [docs/release.md](docs/release.md)。
+> **关于 iOS 真机**：苹果要求真机安装必须使用 Apple Developer 证书与描述文件签名，这无法由公共仓库代签。发布流程构建的是可在 Xcode 模拟器中运行的 `.app`（iOS 26.0 SDK，arm64）；真机签名步骤见 [docs/release.md](docs/release.md)。
 
 ---
 
@@ -230,7 +230,7 @@ UI 层另用真实窗口截图与点击脚本（`scripts/capture_window.py`、`s
 | 工作流 | 触发 | 内容 |
 | --- | --- | --- |
 | [`ci.yml`](.github/workflows/ci.yml) | push `main`、PR、手动 | Linux + Windows 跑 238 个核心测试；Linux 构建共享 UI 与桌面发布冒烟；Android 调试 APK 冒烟。 |
-| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签、手动（可填版本） | 测试 → 并行构建 Windows x64、Linux x64、macOS arm64 + x64、Android APK、iOS 模拟器（+ 未签名真机包）→ **同一个 GitHub Release** 上传全部文件与 `SHA256SUMS.txt`。 |
+| [`release.yml`](.github/workflows/release.yml) | 推送 `v*` 标签、手动（可填版本） | 测试 → 并行构建 Windows x64、Linux x64、macOS arm64 + x64、Android APK、iOS 模拟器包 → **同一个 GitHub Release** 上传全部文件与 `SHA256SUMS.txt`。 |
 | [`pages.yml`](.github/workflows/pages.yml) | push `main`、手动 | 把 `site/` 的产品落地页发布到 GitHub Pages。 |
 
 发布新版本只需要：
@@ -268,7 +268,7 @@ git push origin v1.0.0
 ## 已知限制与路线图
 
 - **不做实时音高识别**：当前反馈来自客观题、跟练状态与自我记录，不判断你实际弹得准不准。
-- **iOS 发布为模拟器包 + 可选未签名真机包**：公共仓库没有 Apple 签名证书；上架 App Store 需自备证书与描述文件。
+- **iOS 发布为模拟器包**：公共仓库没有 Apple 签名证书；真机安装与上架 App Store 需自备证书与描述文件。
 - **macOS 为 ad-hoc 签名**：公开分发前建议 Developer ID 签名并 notarize；Linux 音频依赖系统播放器。
 - **浏览器版为实验性**：Browser 工程可编译，但未纳入发布矩阵。
 - **路线图**：录音回听与自评清单 → 单音麦克风校验 → 弱项驱动的个性化日课 → 更多练习曲与开放调弦 → 社区分享练习计划。
