@@ -233,15 +233,19 @@ jobs:
           }
           EOF
           dotnet --version
+      - name: Select Xcode 26.0 to match the iOS 26.0 SDK pack
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.0.app
+          xcodebuild -version
       - name: Install iOS workload
         run: dotnet workload install ios || sudo env "PATH=$PATH" dotnet workload install ios
       - name: Build simulator app
         shell: bash
         run: |
           set -euo pipefail
-          dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios \
+          dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios26.0 \
             -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false -p:ArchiveOnBuild=false
-          APP=$(find Fretloom.iOS/bin/Release/net10.0-ios/iossimulator-arm64 -name '*.app' -type d | head -n 1)
+          APP=$(find Fretloom.iOS/bin/Release/net10.0-ios26.0/iossimulator-arm64 -name '*.app' -type d | head -n 1)
           if [ -z "$APP" ]; then echo "Simulator .app not found"; find Fretloom.iOS/bin/Release -type d | head -n 30 || true; exit 1; fi
           echo "APP=$APP" >> "$GITHUB_ENV"
           ditto -c -k --sequesterRsrc --keepParent "$APP" Fretloom-ios-simulator-arm64.zip
@@ -251,9 +255,9 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios \
+          dotnet build Fretloom.iOS/Fretloom.iOS.csproj -c Release -f net10.0-ios26.0 \
             -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false -p:ArchiveOnBuild=false -p:CodesignKey="" -p:CodesignProvision=""
-          APP=$(find Fretloom.iOS/bin/Release/net10.0-ios/ios-arm64 -name '*.app' -type d | head -n 1)
+          APP=$(find Fretloom.iOS/bin/Release/net10.0-ios26.0/ios-arm64 -name '*.app' -type d | head -n 1)
           if [ -n "$APP" ]; then ditto -c -k --sequesterRsrc --keepParent "$APP" Fretloom-ios-arm64-unsigned.zip; fi
       - uses: actions/upload-artifact@v4
         with:
