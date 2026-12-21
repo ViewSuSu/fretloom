@@ -15,21 +15,24 @@ public enum FretboardLabelMode
 }
 
 /// <summary>
-/// Interactive six-string fretboard. Explore mode labels scale tones; quiz mode hides
-/// every label until a pitch class is revealed. Coordinates are drawn across the
-/// full 0–15 fretboard by default, so the whole neck stays in one view.
+/// Interactive six-string fretboard rendered with a dark ebony-rosewood fingerboard,
+/// ivory bone nut, graduated string gauges, mother-of-pearl inlays, and high-contrast
+/// copper/ivory note markers across frets 0–15.
 /// </summary>
 public sealed class FretboardControl : Control, ICustomHitTest
 {
-    /// <summary>Highest fret shown on the board. The map covers the whole neck by default.</summary>
     public int FretCount { get; set; } = 15;
-    private const double LabelWidth = 54;
-    private const double PadX = 10;
+    private const double LabelWidth = 56;
+    private const double PadX = 14;
     private const double Top = 10;
-    private const double HeaderHeight = 32;
-    private const double RowHeight = 46;
-    private const double MarkerHeight = 24;
+    private const double HeaderHeight = 28;
+    private const double BoardPadY = 6;
+    private const double RowHeight = 42;
+    private const double BottomPad = 14;
     private const double MinimumBoardWidth = 760;
+
+    private static readonly double[] StringWidths = [0.85, 1.0, 1.2, 1.45, 1.75, 2.1];
+    private static readonly string[] StringColors = ["#CFC8BC", "#C7C0B3", "#BEB6A8", "#B3A99A", "#A69B8B", "#9A8E7D"];
 
     public TuningId Tuning { get; set; } = TuningId.Standard;
     public int RootPc { get; set; }
@@ -46,7 +49,6 @@ public sealed class FretboardControl : Control, ICustomHitTest
     public event Action<FretNote>? NoteClicked;
 
     private (int String, int Fret)? _hover;
-    private int _hoverPc = -1;
 
     public FretboardControl()
     {
@@ -54,13 +56,9 @@ public sealed class FretboardControl : Control, ICustomHitTest
         ClipToBounds = false;
     }
 
-    /// <summary>
-    /// A custom-drawn control has no background to hit; without this Avalonia never
-    /// routes pointer presses on the cells to <see cref="OnPointerPressed"/>.
-    /// </summary>
     bool ICustomHitTest.HitTest(Point point) => new Rect(Bounds.Size).Contains(point);
 
-    private static double TotalHeight => Top + HeaderHeight + 6 * RowHeight + MarkerHeight + 6;
+    private static double TotalHeight => Top + HeaderHeight + BoardPadY * 2 + 6 * RowHeight + BottomPad;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -73,7 +71,7 @@ public sealed class FretboardControl : Control, ICustomHitTest
     private Point CellCenter(int stringNumber, int fret)
     {
         var x = LabelWidth + (fret + 0.5) * CellWidth;
-        var y = Top + HeaderHeight + (stringNumber - 1) * RowHeight + RowHeight / 2;
+        var y = Top + HeaderHeight + BoardPadY + (stringNumber - 1) * RowHeight + RowHeight / 2;
         return new Point(x, y);
     }
 
@@ -88,69 +86,97 @@ public sealed class FretboardControl : Control, ICustomHitTest
         var root = MusicTheory.NormalizePc(RootPc);
         var tuningLabels = MusicTheory.TuningNotesHighToLow(Tuning, MusicTheory.KeyUsesFlats(RootPc, ScaleId));
         var staffTop = Top + HeaderHeight;
-        var staffBottom = staffTop + 6 * RowHeight;
+        var staffHeight = 6 * RowHeight + BoardPadY * 2;
+        var staffBottom = staffTop + staffHeight;
         var cellWidth = CellWidth;
+        var nutX = LabelWidth + cellWidth;
+        var boardRight = Bounds.Width - PadX;
 
-        // Position range wash.
+        // 1. Open-string nut gutter (light stone) + dark ebony-rosewood fingerboard plate (frets 1..15)
+        var openRect = new Rect(LabelWidth, staffTop, cellWidth, staffHeight);
+        context.DrawRectangle(Palette.Brush(Palette.PaperSoft), null, openRect, 4, 0);
+
+        var neckRect = new Rect(nutX, staffTop, Math.Max(0, boardRight - nutX), staffHeight);
+        context.DrawRectangle(Palette.Brush(Palette.FretboardBg), new Pen(Palette.Brush(Palette.FretboardWell), 1), neckRect, 0, 5);
+
+        // Subtle inner binding lines along top & bottom of fingerboard
+        context.DrawLine(new Pen(Palette.Brush("#34302C"), 1), new Point(nutX, staffTop + 1.5), new Point(boardRight - 2, staffTop + 1.5));
+        context.DrawLine(new Pen(Palette.Brush("#171513"), 1), new Point(nutX, staffBottom - 1.5), new Point(boardRight - 2, staffBottom - 1.5));
+
+        // 2. Position range spotlight wash
         if (HasPositionRange)
         {
             var x0 = LabelWidth + Math.Max(0, PositionStart) * cellWidth;
             var x1 = LabelWidth + (Math.Min(FretCount, PositionEnd) + 1) * cellWidth;
-            context.DrawRectangle(Draw.Alpha(Palette.Amber, 15), null, new Rect(x0, Top + HeaderHeight - 4, x1 - x0, 6 * RowHeight + 8), 6, 6);
+            context.DrawRectangle(Draw.Alpha(Palette.Amber, 26), new Pen(Draw.Alpha(Palette.Amber, 110), 1.2), new Rect(x0, staffTop - 2, x1 - x0, staffHeight + 4), 4, 4);
         }
 
-        // Header numbers.
-        for (var fret = 0; fret <= FretCount; fret += 1)
-        {
-            var cx = LabelWidth + (fret + 0.5) * cellWidth;
-            var color = InRange(fret) ? (HasPositionRange ? Palette.AmberDeep : Palette.Muted) : Palette.MutedLight;
-            if (!InRange(fret)) using (context.PushOpacity(0.4))
-                Draw.Centered(context, fret.ToString(), cx, Top + HeaderHeight / 2 + 2, 10.5, Palette.Brush(color), weight: FontWeight.Bold);
-            else
-                Draw.Centered(context, fret.ToString(), cx, Top + HeaderHeight / 2 + 2, 10.5, Palette.Brush(color), weight: FontWeight.Bold);
-            if (HasPositionRange && InRange(fret))
-                context.DrawLine(Draw.Line(Palette.Amber, 2), new Point(cx - 10, Top + HeaderHeight - 1), new Point(cx + 10, Top + HeaderHeight - 1));
-        }
-        Draw.Centered(context, "品", LabelWidth / 2, Top + HeaderHeight / 2 + 2, 9, Palette.Brush(Palette.MutedLight), weight: FontWeight.Bold);
-
-        // String lines, labels and fret wires.
-        for (var stringNumber = 1; stringNumber <= 6; stringNumber += 1)
-        {
-            var cy = staffTop + (stringNumber - 1) * RowHeight + RowHeight / 2;
-            var lineWidth = stringNumber >= 5 ? 1.6 : 1.0;
-            context.DrawLine(new Pen(Palette.Brush("#A79D89"), lineWidth), new Point(LabelWidth, cy), new Point(Bounds.Width - PadX, cy));
-            context.DrawEllipse(Palette.Brush(Palette.PaperDeep), null, new Point(20, cy), 8.5, 8.5);
-            Draw.Centered(context, stringNumber.ToString(), 20, cy, 9, Palette.Brush(Palette.Muted), weight: FontWeight.Bold);
-            Draw.Centered(context, tuningLabels[stringNumber - 1], 38, cy, 13, Palette.Brush(Palette.InkSoft), AppTheme.Display, FontWeight.SemiBold);
-        }
-        for (var fret = 0; fret <= FretCount; fret += 1)
-        {
-            var x = LabelWidth + (fret + 1) * cellWidth;
-            if (fret == FretCount) x = Bounds.Width - PadX;
-            if (fret == 0)
-                context.DrawLine(new Pen(Palette.Brush(Palette.InkSoft), 3), new Point(x, staffTop), new Point(x, staffBottom));
-            else
-                context.DrawLine(new Pen(Palette.Brush("#2A183B2D"), 1), new Point(x, staffTop + 3), new Point(x, staffBottom - 3));
-        }
-
-        // Marker dots.
-        var markerY = staffBottom + MarkerHeight / 2 + 1;
+        // 3. Mother-of-pearl inlay markers centered inside the wood fingerboard
+        var midY = staffTop + staffHeight / 2;
+        var doubleY1 = staffTop + BoardPadY + 1.5 * RowHeight;
+        var doubleY2 = staffTop + BoardPadY + 4.5 * RowHeight;
         foreach (var fret in new[] { 3, 5, 7, 9, 12, 15 })
         {
             if (fret > FretCount) continue;
             var cx = LabelWidth + (fret + 0.5) * cellWidth;
+            var inlayBrush = Palette.Brush("#4A453F");
+            var inlayRim = new Pen(Palette.Brush("#5E5850"), 0.8);
             if (fret == 12 || fret == 15)
             {
-                context.DrawEllipse(Palette.Brush(Palette.LineStrong), null, new Point(cx - 7, markerY), 2.7, 2.7);
-                context.DrawEllipse(Palette.Brush(Palette.LineStrong), null, new Point(cx + 7, markerY), 2.7, 2.7);
+                context.DrawEllipse(inlayBrush, inlayRim, new Point(cx, doubleY1), 4.2, 4.2);
+                context.DrawEllipse(inlayBrush, inlayRim, new Point(cx, doubleY2), 4.2, 4.2);
             }
             else
             {
-                context.DrawEllipse(Palette.Brush(Palette.LineStrong), null, new Point(cx, markerY), 2.7, 2.7);
+                context.DrawEllipse(inlayBrush, inlayRim, new Point(cx, midY), 4.5, 4.5);
             }
         }
 
-        // Notes.
+        // 4. Fret numbers header (tabular monospace)
+        for (var fret = 0; fret <= FretCount; fret += 1)
+        {
+            var cx = LabelWidth + (fret + 0.5) * cellWidth;
+            var inRange = InRange(fret);
+            var isMarker = fret is 3 or 5 or 7 or 9 or 12 or 15;
+            var color = inRange
+                ? (HasPositionRange ? Palette.AmberDeep : isMarker ? Palette.Ink : Palette.Muted)
+                : Palette.MutedLight;
+            using (context.PushOpacity(inRange ? 1.0 : 0.35))
+            {
+                Draw.Centered(context, fret.ToString(), cx, Top + HeaderHeight / 2, 10.5, Palette.Brush(color), AppTheme.Mono, isMarker || HasPositionRange ? FontWeight.Bold : FontWeight.Medium);
+            }
+            if (HasPositionRange && inRange)
+                context.DrawLine(new Pen(Palette.Brush(Palette.Amber), 2), new Point(cx - 8, staffTop - 3), new Point(cx + 8, staffTop - 3));
+        }
+        Draw.Centered(context, "品", LabelWidth / 2, Top + HeaderHeight / 2, 9.5, Palette.Brush(Palette.MutedLight), weight: FontWeight.SemiBold);
+
+        // 5. Nickel fret wires + ivory bone nut
+        for (var fret = 1; fret <= FretCount; fret += 1)
+        {
+            var x = fret == FretCount ? boardRight : LabelWidth + (fret + 1) * cellWidth;
+            context.DrawLine(new Pen(Palette.Brush(Palette.FretWire), 1.25), new Point(x, staffTop + 1), new Point(x, staffBottom - 1));
+        }
+        // Ivory bone nut
+        context.DrawRectangle(Palette.Brush(Palette.BoneNut), new Pen(Palette.Brush("#ACA496"), 0.8), new Rect(nutX - 2.5, staffTop, 5, staffHeight), 1, 1);
+
+        // 6. Graduated guitar strings & left gutter tuning labels
+        for (var stringNumber = 1; stringNumber <= 6; stringNumber += 1)
+        {
+            var idx = stringNumber - 1;
+            var cy = staffTop + BoardPadY + idx * RowHeight + RowHeight / 2;
+            var lineWidth = StringWidths[idx];
+            // Light side of string over open gutter
+            context.DrawLine(new Pen(Palette.Brush("#B8B2A7"), lineWidth), new Point(LabelWidth, cy), new Point(nutX - 2.5, cy));
+            // Metallic phosphor-bronze/steel string across dark fingerboard
+            context.DrawLine(new Pen(Palette.Brush(StringColors[idx]), lineWidth), new Point(nutX + 2.5, cy), new Point(boardRight, cy));
+
+            // String number badge + tuning letter
+            context.DrawRectangle(Palette.Brush(Palette.PaperDeep), null, new Rect(10, cy - 8, 16, 16), 4, 4);
+            Draw.Centered(context, stringNumber.ToString(), 18, cy, 9, Palette.Brush(Palette.Muted), AppTheme.Mono, FontWeight.SemiBold);
+            Draw.Centered(context, tuningLabels[idx], 40, cy, 12, Palette.Brush(Palette.Ink), AppTheme.Mono, FontWeight.Bold);
+        }
+
+        // 7. Interactive notes
         var answered = QuizMode && RevealedPc is not null;
         for (var stringNumber = 1; stringNumber <= 6; stringNumber += 1)
         {
@@ -163,33 +189,36 @@ public sealed class FretboardControl : Control, ICustomHitTest
                 var isRoot = note.Pc == root;
                 var isHover = _hover is { } h && h.String == stringNumber && h.Fret == fret;
                 var dimmed = !InRange(fret);
-                var cellOpacity = dimmed ? 0.28 : 1.0;
+                var isOpen = fret == 0;
+                var cellOpacity = dimmed ? 0.25 : 1.0;
 
                 if (QuizMode)
                 {
                     var isRevealed = RevealedPc is { } reveal && note.Pc == reveal;
                     var isWrong = WrongCell == key;
-                    var opacity = answered && !isRevealed && !isWrong ? 0.36 : cellOpacity;
+                    var opacity = answered && !isRevealed && !isWrong ? 0.34 : cellOpacity;
                     using (context.PushOpacity(opacity))
                     {
                         if (isRevealed)
                         {
-                            var rect = new Rect(center.X - 20, center.Y - 15, 40, 30);
-                            context.DrawRectangle(Palette.Brush(Palette.Success), null, rect, 15, 15);
-                            Draw.Centered(context, MusicTheory.DisplayPitchClass(note.Pc, RootPc, ScaleId), center.X, center.Y, 10.5, Palette.Brush(Palette.Cream), weight: FontWeight.Bold);
+                            var rect = new Rect(center.X - 18, center.Y - 13, 36, 26);
+                            context.DrawRectangle(Palette.Brush(Palette.Success), new Pen(Palette.Brush("#FFFFFF"), 1.2), rect, 6, 6);
+                            Draw.Centered(context, MusicTheory.DisplayPitchClass(note.Pc, RootPc, ScaleId), center.X, center.Y, 10.5, Palette.Brush(Palette.White), AppTheme.Mono, FontWeight.Bold);
                         }
                         else if (isWrong)
                         {
-                            var rect = new Rect(center.X - 16, center.Y - 16, 32, 32);
-                            context.DrawRectangle(Palette.Brush(Palette.Danger), null, rect, 16, 16);
-                            context.DrawEllipse(Palette.Brush(Palette.Cream), null, center, 2.5, 2.5);
+                            context.DrawEllipse(Palette.Brush(Palette.Danger), new Pen(Palette.Brush("#FFFFFF"), 1.2), center, 13.5, 13.5);
+                            Draw.Centered(context, "×", center.X, center.Y - 0.5, 13, Palette.Brush(Palette.White), weight: FontWeight.Bold);
+                        }
+                        else if (isHover && !Disabled)
+                        {
+                            context.DrawEllipse(Draw.Alpha(Palette.Amber, 70), new Pen(Palette.Brush(Palette.Amber), 1.5), center, 13.5, 13.5);
+                            context.DrawEllipse(Palette.Brush(Palette.White), null, center, 2.6, 2.6);
                         }
                         else
                         {
-                            var pen = new Pen(Palette.Brush("#2E183B2D"), 1, new DashStyle([3, 3], 0));
-                            var fill = isHover && !Disabled ? Palette.Brush(Palette.AmberSoft) : Palette.Brush("#0D183B2D");
-                            context.DrawEllipse(fill, pen, center, 15.5, 15.5);
-                            context.DrawEllipse(Palette.Brush("#59183B2D"), null, center, 2.4, 2.4);
+                            var dotColor = isOpen ? "#B9B3A8" : "#565049";
+                            context.DrawEllipse(Palette.Brush(dotColor), null, center, 2.8, 2.8);
                         }
                     }
                     continue;
@@ -202,22 +231,25 @@ public sealed class FretboardControl : Control, ICustomHitTest
                     {
                         if (isRoot)
                         {
-                            context.DrawEllipse(Palette.Brush(Palette.Amber), null, center, 17, 17);
+                            context.DrawEllipse(Palette.Brush(Palette.Amber), new Pen(Palette.Brush(isOpen ? Palette.Surface : "#1B1917"), 1.4), center, 15.5, 15.5);
                         }
                         else
                         {
-                            context.DrawEllipse(Palette.Brush(Palette.SurfaceStrong), new Pen(Palette.Brush(Palette.LineStrong), 1), center, 17, 17);
+                            var fill = isOpen ? Palette.Surface : "#F4F2EC";
+                            var rim = isOpen ? Palette.LineStrong : "#1B1917";
+                            context.DrawEllipse(Palette.Brush(fill), new Pen(Palette.Brush(rim), 1.2), center, 15, 15);
                         }
                     }
                     else
                     {
-                        var pen = new Pen(Palette.Brush("#2E183B2D"), 1, new DashStyle([3, 3], 0));
-                        context.DrawEllipse(isHover ? Palette.Brush(Palette.AmberSoft) : null, pen, center, 14.5, 14.5);
+                        var fill = isHover ? Draw.Alpha(Palette.Amber, 55) : Palette.Brush(isOpen ? "#EFECE5" : "#332F2B");
+                        var rim = isOpen ? Palette.LineStrong : "#524C45";
+                        context.DrawEllipse(fill, new Pen(Palette.Brush(rim), 1), center, 13, 13);
                     }
 
                     if (isHover)
                     {
-                        context.DrawEllipse(null, new Pen(Palette.Brush(isRoot ? Palette.Forest : Palette.AmberDeep), 1.6), center, 20, 20);
+                        context.DrawEllipse(null, new Pen(Palette.Brush(isRoot ? Palette.White : Palette.Amber), 1.8), center, 18.2, 18.2);
                     }
 
                     string label;
@@ -234,9 +266,12 @@ public sealed class FretboardControl : Control, ICustomHitTest
                     {
                         label = MusicTheory.DisplayPitchClass(note.Pc, RootPc, ScaleId);
                     }
-                    var textColor = inScale ? (isRoot ? Palette.Forest : Palette.Ink) : Palette.MutedLight;
-                    var fontSize = label.Length > 2 ? 9.6 : inScale ? 11.5 : 10.2;
-                    Draw.Centered(context, label, center.X, center.Y, fontSize, Palette.Brush(textColor), weight: inScale ? FontWeight.Bold : FontWeight.Medium);
+
+                    var textColor = inScale
+                        ? (isRoot ? Palette.White : Palette.Ink)
+                        : (isOpen ? Palette.Muted : "#A49E94");
+                    var fontSize = label.Length > 2 ? 9.5 : inScale ? 11 : 9.8;
+                    Draw.Centered(context, label, center.X, center.Y, fontSize, Palette.Brush(textColor), AppTheme.Mono, inScale ? FontWeight.Bold : FontWeight.Medium);
                 }
             }
         }
@@ -246,7 +281,7 @@ public sealed class FretboardControl : Control, ICustomHitTest
     {
         if (point.X < LabelWidth || point.X > Bounds.Width - PadX) return null;
         var col = (int)Math.Floor((point.X - LabelWidth) / CellWidth);
-        var row = (int)Math.Floor((point.Y - Top - HeaderHeight) / RowHeight);
+        var row = (int)Math.Floor((point.Y - Top - HeaderHeight - BoardPadY) / RowHeight);
         if (col < 0 || col > FretCount || row < 0 || row > 5) return null;
         return (row + 1, col);
     }
@@ -260,11 +295,6 @@ public sealed class FretboardControl : Control, ICustomHitTest
         {
             _hover = hit;
             InvalidateVisual();
-        }
-        if (hit is { } h)
-        {
-            var note = MusicTheory.NoteAt(h.String, h.Fret, Tuning, RootPc, ScaleId);
-            _hoverPc = note.Pc;
         }
     }
 

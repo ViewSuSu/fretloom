@@ -10,8 +10,8 @@ public sealed class LogoMarkControl : Control
 
     public LogoMarkControl()
     {
-        Width = 38;
-        Height = 38;
+        Width = 32;
+        Height = 32;
         IsHitTestVisible = false;
     }
 
@@ -26,22 +26,22 @@ public sealed class LogoMarkControl : Control
     public override void Render(DrawingContext context)
     {
         var size = Math.Min(Bounds.Width, Bounds.Height);
-        var forest = Variant == "forest";
-        var bg = Palette.Brush(forest ? Palette.Forest : Palette.Cream);
-        var stringColor = forest ? Palette.Cream : Palette.Forest;
-        var accent = forest ? Palette.Amber : Palette.AmberDeep;
-        var smallDot = forest ? Palette.Cream : Palette.Forest;
-        context.DrawRectangle(bg, null, new Rect(0, 0, size, size), size * 0.265, size * 0.265);
+        var dark = Variant != "cream";
+        var bg = Palette.Brush(dark ? Palette.FretboardBg : Palette.Surface);
+        var stringColor = dark ? "#B8B0A4" : Palette.InkSoft;
+        var accent = Palette.Amber;
+        var smallDot = dark ? Palette.Cream : Palette.Ink;
+        context.DrawRectangle(bg, dark ? null : new Pen(Palette.Brush(Palette.LineStrong), 1), new Rect(0, 0, size, size), size * 0.22, size * 0.22);
         using (context.PushTransform(Matrix.CreateScale(size / 64.0, size / 64.0)))
         {
             for (var index = 0; index < 6; index += 1)
             {
                 var y = 17.5 + index * 5.8;
-                context.DrawLine(new Pen(Palette.Brush(stringColor), 1.55, null, PenLineCap.Round, PenLineJoin.Round), new Point(12, y), new Point(52, y));
+                context.DrawLine(new Pen(Palette.Brush(stringColor), 1.45, null, PenLineCap.Round, PenLineJoin.Round), new Point(12, y), new Point(52, y));
             }
-            context.DrawLine(new Pen(Palette.Brush(accent), 2.4, null, PenLineCap.Round, PenLineJoin.Round), new Point(40.5, 11.5), new Point(40.5, 52.5));
-            context.DrawEllipse(Palette.Brush(accent), null, new Point(23.5, 26.2), 5.4, 5.4);
-            context.DrawEllipse(Palette.Brush(smallDot), null, new Point(23.5, 37.8), 3.1, 3.1);
+            context.DrawLine(new Pen(Palette.Brush(accent), 2.5, null, PenLineCap.Round, PenLineJoin.Round), new Point(40.5, 11.5), new Point(40.5, 52.5));
+            context.DrawEllipse(Palette.Brush(accent), null, new Point(23.5, 26.2), 5.2, 5.2);
+            context.DrawEllipse(Palette.Brush(smallDot), null, new Point(23.5, 37.8), 3.0, 3.0);
         }
     }
 }

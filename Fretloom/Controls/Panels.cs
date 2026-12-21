@@ -34,8 +34,11 @@ public sealed class FlowPanel : Panel
 
     protected override Size ArrangeOverride(Size finalSize)
     {
-        double x = 0, y = 0, rowHeight = 0;
         var widthLimit = double.IsInfinity(finalSize.Width) ? 10000 : finalSize.Width;
+        var rows = new List<(List<Control> Items, double Height)>();
+        var current = new List<Control>();
+        double x = 0, rowHeight = 0;
+
         foreach (var child in Children)
         {
             if (!child.IsVisible) continue;
@@ -43,13 +46,30 @@ public sealed class FlowPanel : Panel
             var height = child.DesiredSize.Height;
             if (x > 0 && x + width > widthLimit)
             {
+                rows.Add((current, rowHeight));
+                current = new List<Control>();
                 x = 0;
-                y += rowHeight + VerticalSpacing;
                 rowHeight = 0;
             }
-            child.Arrange(new Rect(x, y, width, height));
+            current.Add(child);
             x += width + HorizontalSpacing;
             rowHeight = Math.Max(rowHeight, height);
+        }
+        if (current.Count > 0) rows.Add((current, rowHeight));
+
+        var y = 0.0;
+        foreach (var (items, height) in rows)
+        {
+            var cx = 0.0;
+            foreach (var child in items)
+            {
+                var w = child.DesiredSize.Width;
+                var h = child.DesiredSize.Height;
+                var cy = y + (height - h) / 2.0;
+                child.Arrange(new Rect(cx, cy, w, h));
+                cx += w + HorizontalSpacing;
+            }
+            y += height + VerticalSpacing;
         }
         return finalSize;
     }

@@ -9,7 +9,7 @@ on:
       version:
         description: 'Release tag, e.g. v1.0.0'
         required: true
-        default: 'v1.0.1'
+        default: 'v1.0.2'
 
 permissions:
   contents: write
@@ -205,11 +205,13 @@ jobs:
 
           ## 本版变化
 
-          - **精简发布矩阵**：不再构建和发布 Linux 与 iOS 版本，发布物只保留 Windows x64、macOS arm64、macOS x64 与 Android APK；源码中的 Linux / iOS 工程同步移除，后续版本不再维护这两个平台。
-          - **Actions 流水线提速**：各平台构建与测试完全并发（不再等待 test）；macOS arm64 / x64 拆成两个 matrix job 并行；Windows / macOS / Android 构建各约 1 分钟，iOS 裁剪长尾已消失，整个 Release 约 3–4 分钟。
-          - **Windows / macOS / Android 开箱即用**：Windows zip 与 macOS \`.app\` 内置 .NET 10 运行时；Android APK 内含运行时与全部资源。**无需安装 .NET、VC++ 可再发行包或其它依赖**。
-          - **版本号**：应用内「学习档案」显示 1.0.1；Android \`versionCode\` 2、\`versionName\` 1.0.1；macOS \`CFBundleShortVersionString\` 1.0.1。
-          - **测试**：238 个核心测试在发布前通过；Linux 无头冒烟移除。
+          - **全新工作室风界面重构（全面去 AI 模板感）**：
+            - 移除全站「深绿 + 米黄 + 橘色」杂志模板配色、超大圆角气泡卡片、`— ENGLISH` 装饰眉标、鸡汤式营销标语与混排衬线数字；
+            - 切换为暖石浅灰工作区 + 纯白细线卡片 + 碳黑主控 + 磷铜琴弦强调色的原生桌面/移动工具视觉体系；
+            - 统一现代无衬线标题正文与等宽数字字体（BPM、计时、品位与进度对齐更利落）。
+          - **真实感吉他指板与谱面**：指板地图、CAGED 五型地图与练习室指板全面升级为深乌木玫瑰木指板、象牙琴枕、镍银品丝、1–6 弦逐级加粗琴弦与居中贝壳品记点。
+          - **更高密度的工具体验**：重构首页、曲库三列卡片、硬件风暗色读数节拍器、转调页即时原句 TAB 预览，以及官网落地页与全套文档截图。
+          - **版本号**：桌面端与 Android 同步更新至 \`1.0.2\`（Android \`versionCode\` 3）。
 
           ## 功能亮点
 

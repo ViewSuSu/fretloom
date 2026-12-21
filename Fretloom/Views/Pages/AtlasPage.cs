@@ -97,18 +97,17 @@ public sealed class AtlasPage : UserControl
         _nowHost = null;
         var state = _services.State;
 
-        var modeButtons = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        modeButtons.Children.Add(Ui.Btn("探索指板", _mode == "explore" ? "primary" : "secondary", "compass", () => SetMode("explore"), small: true));
-        modeButtons.Children.Add(Ui.Btn("寻音挑战", _mode == "quiz" ? "primary" : "secondary", "target", () => SetMode("quiz"), small: true));
-        modeButtons.Children.Add(Ui.Btn("CAGED 记忆", "secondary", "map", () => _services.Navigate("/caged"), small: true));
-        var actions = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
+        var actions = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         if (state.AtlasProgress.Rounds > 0)
             actions.Children.Add(Ui.BadgeWithIcon($"最佳 {state.AtlasProgress.BestScore}/10", "trophy", "sage"));
-        actions.Children.Add(modeButtons);
+        actions.Children.Add(Ui.Btn("探索指板", _mode == "explore" ? "primary" : "secondary", "compass", () => SetMode("explore"), small: true));
+        actions.Children.Add(Ui.Btn("寻音挑战", _mode == "quiz" ? "primary" : "secondary", "target", () => SetMode("quiz"), small: true));
+        actions.Children.Add(Ui.Btn("CAGED 系统", "secondary", "map", () => _services.Navigate("/caged"), small: true));
+
         _root.Children.Add(Ui.PageTitle(
-            "指板地图 · Fretboard Atlas",
+            string.Empty,
             "指板地图",
-            "不是背格子，是看懂音与音之间的关系。先找到根音，再用级数推相邻音——整张指板会慢慢连成一张网。",
+            "0–15 品音阶与把位分布，点击品格试听音高，支持音名、级数与音程视图。",
             actions));
 
         _root.Children.Add(BuildControls());
@@ -134,7 +133,7 @@ public sealed class AtlasPage : UserControl
         {
             ItemsSource = items,
             SelectedIndex = Math.Clamp(selectedIndex, 0, Math.Max(0, items.Count - 1)),
-            MinHeight = 38,
+            MinHeight = 34,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
         AutomationProperties.SetAutomationId(combo, automationId);
@@ -148,7 +147,7 @@ public sealed class AtlasPage : UserControl
 
     private Control BuildControls()
     {
-        var fields = new AdaptiveGrid { MinItemWidth = 138, MaxColumns = 3, ColumnSpacing = 11, RowSpacing = 10 };
+        var fields = new AdaptiveGrid { MinItemWidth = 148, MaxColumns = 3, ColumnSpacing = 12, RowSpacing = 10 };
         fields.Children.Add(Field("根音", BuildCombo(MusicTheory.Roots.Select(root => root.Name).ToList(), _rootPc, index =>
         {
             _rootPc = index;
@@ -156,7 +155,7 @@ public sealed class AtlasPage : UserControl
             ResetQuiz();
             Build();
         }, "atlas-root")));
-        fields.Children.Add(Field("音阶 / 调式", BuildCombo(MusicTheory.Scales.Select(scale => $"{scale.Name} · {scale.English}").ToList(), Array.IndexOf(MusicTheory.Scales, MusicTheory.ScaleById[_scaleId]), index =>
+        fields.Children.Add(Field("音阶 / 调式", BuildCombo(MusicTheory.Scales.Select(scale => $"{scale.Name} ({scale.English})").ToList(), Array.IndexOf(MusicTheory.Scales, MusicTheory.ScaleById[_scaleId]), index =>
         {
             _scaleId = MusicTheory.Scales[index].Id;
             _services.Store.UpdateSettings(defaultScaleId: _scaleId);
@@ -174,12 +173,13 @@ public sealed class AtlasPage : UserControl
         var content = Ui.VStack(11, fields);
         if (_mode == "explore")
         {
-            var modeRow = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 7 };
-            modeRow.Children.Add(Ui.T("指板上显示", 9.5, Palette.Muted, FontWeight.Bold, wrap: false));
+            var modeRow = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
+            modeRow.Children.Add(Ui.T("显示", 11, Palette.Muted, FontWeight.SemiBold, wrap: false));
             modeRow.Children.Add(Ui.Btn("音名", _labelMode == FretboardLabelMode.Note ? "primary" : "secondary", null, () => { _labelMode = FretboardLabelMode.Note; Build(); }, small: true, automationId: "atlas-label-note"));
             modeRow.Children.Add(Ui.Btn("级数", _labelMode == FretboardLabelMode.Degree ? "primary" : "secondary", null, () => { _labelMode = FretboardLabelMode.Degree; Build(); }, small: true, automationId: "atlas-label-degree"));
             modeRow.Children.Add(Ui.Btn("音程", _labelMode == FretboardLabelMode.Interval ? "primary" : "secondary", null, () => { _labelMode = FretboardLabelMode.Interval; Build(); }, small: true, automationId: "atlas-label-interval"));
-            var outside = new CheckBox { Content = Ui.T("显示音阶外音", 11, Palette.InkSoft, FontWeight.SemiBold), IsChecked = _showOutside, Margin = new Thickness(8, 0, 0, 0) };
+
+            var outside = new CheckBox { Content = Ui.T("显示音阶外音", 11.5, Palette.InkSoft, FontWeight.Medium), IsChecked = _showOutside, Margin = new Thickness(10, 0, 0, 0) };
             AutomationProperties.SetAutomationId(outside, "atlas-outside-toggle");
             outside.IsCheckedChanged += (_, _) =>
             {
@@ -188,11 +188,9 @@ public sealed class AtlasPage : UserControl
                 Build();
             };
             modeRow.Children.Add(outside);
-            content.Children.Add(Ui.Divider(2, 0));
-            content.Children.Add(modeRow);
 
             var positions = new FlowPanel { HorizontalSpacing = 5, VerticalSpacing = 5 };
-            positions.Children.Add(Ui.T("把位", 9.5, Palette.Muted, FontWeight.Bold, wrap: false));
+            positions.Children.Add(Ui.T("把位", 11, Palette.Muted, FontWeight.SemiBold, wrap: false));
             for (var index = 0; index < PositionPresets.Length; index += 1)
             {
                 var captured = index;
@@ -202,18 +200,20 @@ public sealed class AtlasPage : UserControl
                     Build();
                 }, small: true, automationId: $"atlas-position-{index}"));
             }
-            content.Children.Add(positions);
+
+            content.Children.Add(Ui.Divider(1, 0));
+            content.Children.Add(new SplitLayout { SideWidth = 420, Gap = 12, Breakpoint = 900, Children = { modeRow, positions } });
         }
         else
         {
-            content.Children.Add(Ui.Divider(2, 0));
-            content.Children.Add(Ui.HStack(7, new IconControl("info", 14, Palette.AmberDeep), Ui.T($"挑战范围：{MusicTheory.ScaleLabel(_rootPc, _scaleId)} · {MusicTheory.Tunings[_tuning].Name} · 第 0–15 品。任意八度都算对。", 10.5, Palette.Muted, lineHeight: 1.5)));
+            content.Children.Add(Ui.Divider(1, 0));
+            content.Children.Add(Ui.HStack(7, new IconControl("info", 13, Palette.AmberDeep), Ui.T($"测试范围：{MusicTheory.ScaleLabel(_rootPc, _scaleId)} · {MusicTheory.Tunings[_tuning].Name} · 0–15 品（任意八度均有效）", 11.5, Palette.Muted, lineHeight: 1.5)));
         }
-        return Ui.Card(content, padding: 14, radius: 20);
+        return Ui.Card(content, padding: 14, radius: 10);
     }
 
     private static Control Field(string label, Control input) =>
-        Ui.VStack(5, Ui.T(label, 9.5, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.6), input);
+        Ui.VStack(4, Ui.T(label, 11, Palette.Muted, FontWeight.SemiBold, wrap: false), input);
 
     private void ResetQuiz()
     {
@@ -235,8 +235,8 @@ public sealed class AtlasPage : UserControl
     {
         var scale = MusicTheory.ScaleById[_scaleId];
         var pcs = MusicTheory.GetScalePcs(_rootPc, _scaleId);
-        var keyLabel = MusicTheory.ScaleLabel(_rootPc, _scaleId);
-        var chips = new FlowPanel { HorizontalSpacing = 5, VerticalSpacing = 5 };
+
+        var chips = new FlowPanel { HorizontalSpacing = 5, VerticalSpacing = 5, HorizontalAlignment = HorizontalAlignment.Right };
         for (var index = 0; index < pcs.Length; index += 1)
         {
             var pc = pcs[index];
@@ -245,26 +245,20 @@ public sealed class AtlasPage : UserControl
             {
                 Background = Palette.Brush(isRoot ? Palette.Amber : Palette.Surface),
                 BorderBrush = Palette.Brush(isRoot ? Palette.Amber : Palette.Line),
-                BorderThickness = isRoot ? new Thickness(0) : new Thickness(1),
-                CornerRadius = new CornerRadius(10),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(6),
                 Padding = new Thickness(8, 4),
-                Child = Ui.HStack(4, Ui.T(MusicTheory.DisplayPitchClass(pc, _rootPc, _scaleId), 14, isRoot ? Palette.Forest : Palette.Ink, FontWeight.Medium, display: true, wrap: false), Ui.T(scale.Degrees[index], 8.5, isRoot ? Palette.Forest : Palette.Muted, FontWeight.Bold, wrap: false)),
+                Child = Ui.HStack(4,
+                    Ui.Mono(MusicTheory.DisplayPitchClass(pc, _rootPc, _scaleId), 12.5, isRoot ? Palette.White : Palette.Ink, FontWeight.Bold),
+                    Ui.Mono(scale.Degrees[index], 9.5, isRoot ? "#E6FFFFFF" : Palette.Muted, FontWeight.Medium)),
             };
             chips.Children.Add(chip);
         }
-        var copy = Ui.VStack(4,
-            Ui.HStack(8, Ui.Display($"{MusicTheory.RootName(_rootPc)} {scale.Name}", 26, lineHeight: 30), Ui.Badge(scale.Mood, "amber")),
-            Ui.T(scale.Description, 10.5, Palette.Muted, lineHeight: 1.65, maxWidth: 620));
-        _root.Children.Add(new SplitLayout { SideWidth = 410, Gap = 16, Breakpoint = 760, Children = { copy, new Border { Child = chips, VerticalAlignment = VerticalAlignment.Center } } });
 
-        var legend = new FlowPanel { HorizontalSpacing = 13, VerticalSpacing = 5 };
-        legend.Children.Add(LegendDot("根音", Palette.Amber, false));
-        legend.Children.Add(LegendDot("音阶内音", Palette.SurfaceStrong, true));
-        legend.Children.Add(LegendDot("音阶外音", Palette.Transparent, false, true));
-        var head = new FlowPanel { HorizontalSpacing = 14, VerticalSpacing = 5 };
-        head.Children.Add(legend);
-        head.Children.Add(Ui.HStack(4, new IconControl("volume", 13, Palette.AmberDeep), Ui.T("点击任意音，听一听它的位置", 9.5, Palette.Muted, wrap: false)));
-        _root.Children.Add(head);
+        var copy = Ui.VStack(3,
+            Ui.HStack(8, Ui.T($"{MusicTheory.RootName(_rootPc)} {scale.Name}", 17, Palette.Ink, FontWeight.SemiBold, wrap: false), Ui.Badge(scale.Mood, "amber")),
+            Ui.T(scale.Description, 11.5, Palette.Muted, lineHeight: 1.55, maxWidth: 620));
+        _root.Children.Add(new SplitLayout { SideWidth = 400, Gap = 14, Breakpoint = 780, Children = { copy, new Border { Child = chips, VerticalAlignment = VerticalAlignment.Center } } });
 
         var range = PositionPresets[_positionIndex].Range;
         var board = new FretboardControl
@@ -278,64 +272,88 @@ public sealed class AtlasPage : UserControl
             PositionEnd = range?[1] ?? -1,
         };
         board.NoteClicked += OnExploreNote;
+
+        var boardLegend = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), Margin = new Thickness(10, 8, 10, 2) };
+        var legend = new FlowPanel { HorizontalSpacing = 12, VerticalSpacing = 4 };
+        legend.Children.Add(LegendDot("根音", Palette.Amber, false));
+        legend.Children.Add(LegendDot("音阶内音", "#F4F2EC", true));
+        legend.Children.Add(LegendDot("音阶外音", "#332F2B", false));
+        boardLegend.Children.Add(legend);
+        var playScale = Ui.Btn($"试听 {MusicTheory.RootName(_rootPc)} {scale.Name}", "secondary", "volume", () => _services.PlayClip(_services.Synth.RenderScale(scale.Intervals, _rootPc, 3)), small: true);
+        Grid.SetColumn(playScale, 1);
+        boardLegend.Children.Add(playScale);
+
         _fbScroll = new ScrollViewer
         {
-            Content = new Border { Background = Palette.Brush(Palette.Surface), BorderBrush = Palette.Brush(Palette.Line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(22), Child = board },
+            Content = board,
             HorizontalScrollBarVisibility = Bounds.Width > 0 && Bounds.Width < 900 ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
-        _root.Children.Add(_fbScroll);
+        var boardCard = new Border
+        {
+            Background = Palette.Brush(Palette.Surface),
+            BorderBrush = Palette.Brush(Palette.Line),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(4, 4, 4, 8),
+            Child = Ui.VStack(4, boardLegend, _fbScroll),
+        };
+        _root.Children.Add(boardCard);
 
         _nowHost = new ContentControl { Content = BuildNowPanel() };
         _root.Children.Add(_nowHost);
-
-        // Keep the page focused on the map: one compact row for the two useful next actions.
-        var quick = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 8 };
-        quick.Children.Add(Ui.Btn($"听一遍 {MusicTheory.RootName(_rootPc)} {scale.Name}", "amber", "volume", () => _services.PlayClip(_services.Synth.RenderScale(scale.Intervals, _rootPc, 3)), small: true));
-        quick.Children.Add(Ui.Btn("风格乐句", "secondary", "music", () => _services.Navigate("/licks"), small: true));
-        _root.Children.Add(quick);
     }
 
-    private static Control LegendDot(string label, string color, bool outlined, bool dashed = false)
+    private static Control LegendDot(string label, string color, bool outlined)
     {
-        var dot = new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Palette.Brush(color), BorderBrush = Palette.Brush(outlined ? Palette.LineStrong : Palette.Transparent), BorderThickness = outlined ? new Thickness(1) : new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
-        if (dashed) dot.BorderBrush = Palette.Brush(Palette.MutedLight);
-        return Ui.HStack(5, dot, Ui.T(label, 9.5, Palette.Muted, FontWeight.SemiBold, wrap: false));
+        var dot = new Border
+        {
+            Width = 9,
+            Height = 9,
+            CornerRadius = new CornerRadius(5),
+            Background = Palette.Brush(color),
+            BorderBrush = Palette.Brush(outlined ? Palette.LineStrong : Palette.Transparent),
+            BorderThickness = outlined ? new Thickness(1) : new Thickness(0),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        return Ui.HStack(5, dot, Ui.T(label, 10.5, Palette.Muted, FontWeight.Medium, wrap: false));
     }
 
     private Control BuildNowPanel()
     {
         var note = _lastNote;
-        var left = new FlowPanel { HorizontalSpacing = 11, VerticalSpacing = 5 };
-        left.Children.Add(Ui.T("刚才听到", 9, Palette.MutedLight, FontWeight.Bold, wrap: false, letterSpacing: 0.6));
+        var left = new FlowPanel { HorizontalSpacing = 10, VerticalSpacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (note is null)
         {
-            left.Children.Add(Ui.T("点击指板上的任意圆点，这里会告诉你它的音名、位置与级数。", 10.5, Palette.Muted, wrap: true));
+            left.Children.Add(Ui.T("当前音符", 11, Palette.MutedLight, FontWeight.SemiBold, wrap: false));
+            left.Children.Add(Ui.T("点击指板上的任意品格，查看音名、把位与级数。", 12, Palette.Muted, wrap: true));
         }
         else
         {
-            left.Children.Add(Ui.Display(note.Label, 23, lineHeight: 25));
+            left.Children.Add(Ui.Mono(note.Label, 17, Palette.Ink, FontWeight.Bold));
             var degree = MusicTheory.GetScaleDegreeLabel(note.Pc, _rootPc, _scaleId);
             var inScale = MusicTheory.IsInScale(note.Pc, _rootPc, _scaleId);
             var desc = $"{PositionSpoken(note.String, note.Fret)} · {(note.Pc == MusicTheory.NormalizePc(_rootPc) ? "根音" : inScale ? $"{degree} 级" : "音阶外音")}";
-            left.Children.Add(Ui.T(desc, 10.5, Palette.Muted, wrap: false));
+            left.Children.Add(Ui.T(desc, 12, Palette.InkSoft, wrap: false));
         }
-        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
-        content.Children.Add(left);
+
+        var right = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
         if (note is not null)
-        {
-            var again = Ui.Btn("再听一次", "secondary", "volume", () => PlayNote(note), small: true);
-            Grid.SetColumn(again, 1);
-            again.VerticalAlignment = VerticalAlignment.Center;
-            content.Children.Add(again);
-        }
+            right.Children.Add(Ui.Btn("重听", "secondary", "volume", () => PlayNote(note), small: true));
+        right.Children.Add(Ui.Btn("风格乐句", "ghost", "music", () => _services.Navigate("/licks"), small: true));
+
+        var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        content.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        content.Children.Add(right);
+
         return new Border
         {
-            Background = Palette.Brush(note is null ? Palette.PaperSoft : Palette.Surface),
-            BorderBrush = Palette.Brush(note is null ? Palette.Line : Palette.LineStrong),
+            Background = Palette.Brush(Palette.Surface),
+            BorderBrush = Palette.Brush(Palette.Line),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(16),
-            Padding = new Thickness(14, 10, 14, 10),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(14, 10),
             Child = content,
         };
     }
@@ -350,97 +368,7 @@ public sealed class AtlasPage : UserControl
     }
 
     private static string PositionSpoken(int stringNumber, int fret) =>
-        fret == 0 ? $"第 {stringNumber} 弦空弦" : $"第 {stringNumber} 弦第 {fret} 品";
-
-    private Control BuildTipsCard()
-    {
-        var list = new StackPanel { Spacing = 8 };
-        void Tip(string number, string text)
-        {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,*"), ColumnSpacing = 6 };
-            var n = Ui.T(number, 9.5, Palette.AmberDeep, FontWeight.SemiBold, display: true, wrap: false);
-            n.VerticalAlignment = VerticalAlignment.Top;
-            var body = Ui.T(text, 10.5, Palette.Muted, lineHeight: 1.65);
-            Grid.SetColumn(body, 1);
-            row.Children.Add(n);
-            row.Children.Add(body);
-            list.Children.Add(row);
-        }
-        Tip("01", "琥珀色是根音。先在一个把位里找到它，再用 3、5 级搭出和弦骨架。");
-        Tip("02", "把位只是窗口，不是牢笼。先在一个窗口里弹稳，再向左右扩张一格。");
-        Tip("03", "切换「级数」视图，把音名暂时忘掉：同一级在不同调里长着同一张脸。");
-        return Ui.Card(Ui.VStack(9, Ui.Eyebrow("读图提示"), Ui.Display("先找根音，再找邻居", 21, lineHeight: 25), list), padding: 18, radius: 21);
-    }
-
-    private Control BuildPracticeCard(ScaleDef scale, int[] pcs)
-    {
-        var related = ExerciseLibrary.All.Where(exercise => exercise.RootPc == _rootPc && exercise.ScaleId == _scaleId).Take(2).ToList();
-        if (related.Count == 0) related = ExerciseLibrary.All.Where(exercise => exercise.ScaleId == _scaleId).Take(2).ToList();
-        if (related.Count == 0) related = ExerciseLibrary.All.Where(exercise => exercise.Featured).Take(2).ToList();
-        var relatedPanel = new StackPanel { Spacing = 5 };
-        foreach (var exercise in related)
-        {
-            var button = new Button
-            {
-                Background = Palette.Brush(Palette.Transparent), BorderThickness = new Thickness(0), Padding = new Thickness(0, 6, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-                Content = Ui.HStack(6, Ui.VStack(0, Ui.T($"《{exercise.Title}》", 10.5, Palette.Ink, FontWeight.Bold, wrap: false), Ui.T(exercise.Subtitle, 9, Palette.Muted, wrap: false)), Ui.Spacer(), new IconControl("chevron-right", 14, Palette.MutedLight)),
-                Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-            };
-            button.Click += (_, _) => _services.Navigate($"/practice/{exercise.Id}");
-            relatedPanel.Children.Add(button);
-        }
-        var play = Ui.Btn($"听一遍 {MusicTheory.RootName(_rootPc)} {scale.Name}", "amber", "play", () =>
-        {
-            _services.PlayClip(_services.Synth.RenderScale(scale.Intervals, _rootPc, 3));
-        }, block: true);
-        return Ui.Card(Ui.VStack(9,
-            Ui.Eyebrow("Listen & Play"),
-            Ui.Display("把这组音弹出来", 21, lineHeight: 25),
-            Ui.T("先听一遍上行与下行，再把耳朵听到的颜色，和指板上的形状对上。", 10.5, Palette.Muted, lineHeight: 1.65),
-            play,
-            Ui.Divider(2, 0),
-            Ui.T("配套练习", 9, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.6),
-            relatedPanel), padding: 18, radius: 21);
-    }
-
-    private Control BuildFurtherCard()
-    {
-        var links = new StackPanel { Spacing = 7 };
-        links.Children.Add(LinkRow("chords", Palette.ForestSoft, "和弦词典 · CAGED 五型", "看形状、听和弦、记根音", () => _services.Navigate("/chords")));
-        links.Children.Add(LinkRow("ear", Palette.AmberSoft, "耳力训练 · 音阶度数", "用耳朵验证你看到的级数", () => _services.Navigate("/ear?mode=degree")));
-        return Ui.Card(Ui.VStack(9,
-            Ui.Eyebrow("Go Further"),
-            Ui.Display("把音阶放回和弦里", 21, lineHeight: 25),
-            Ui.T("音阶不是孤立的格子。看懂 CAGED 五种和弦形状，就知道根音为什么总在这些地方出现。", 10.5, Palette.Muted, lineHeight: 1.65),
-            links,
-            Ui.Btn("准备好了？开始寻音挑战", "secondary", "target", () => SetMode("quiz"), block: true)), padding: 18, radius: 21);
-    }
-
-    private static Button LinkRow(string icon, string iconBg, string title, string sub, Action onClick)
-    {
-        var iconBox = new Border { Width = 30, Height = 30, CornerRadius = new CornerRadius(9), Background = Palette.Brush(iconBg), Child = new IconControl(icon, 15, Palette.InkSoft), VerticalAlignment = VerticalAlignment.Center };
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 9 };
-        Grid.SetColumn(iconBox, 0);
-        var copy = Ui.VStack(0, Ui.T(title, 10.5, Palette.Ink, FontWeight.Bold, wrap: false), Ui.T(sub, 9, Palette.Muted, wrap: false));
-        Grid.SetColumn(copy, 1);
-        var arrow = new IconControl("arrow-right", 14, Palette.MutedLight);
-        arrow.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(arrow, 2);
-        row.Children.Add(iconBox);
-        row.Children.Add(copy);
-        row.Children.Add(arrow);
-        var button = new Button
-        {
-            Background = Palette.Brush(Palette.SurfaceStrong), BorderBrush = Palette.Brush(Palette.Line), BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(12), Padding = new Thickness(9), HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch, Content = row, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
-        };
-        button.Click += (_, _) => onClick();
-        button.PointerEntered += (_, _) => button.BorderBrush = Palette.Brush(Palette.LineStrong);
-        button.PointerExited += (_, _) => button.BorderBrush = Palette.Brush(Palette.Line);
-        return button;
-    }
+        fret == 0 ? $"{stringNumber} 弦空弦" : $"{stringNumber} 弦 {fret} 品";
 
     // ---------------------------------------------------------------------
     //  Find-the-note challenge
@@ -465,23 +393,33 @@ public sealed class AtlasPage : UserControl
 
     private void BuildQuizSetup()
     {
-        var copy = Ui.VStack(4, Ui.Display("先选一种寻音方式", 27, lineHeight: 31), Ui.T("10 道题，不限时。答错会标出正确位置；完成后自动记录成绩。", 10.5, Palette.Muted, lineHeight: 1.65, maxWidth: 620));
-        var types = new AdaptiveGrid { MinItemWidth = 250, MaxColumns = 2, ColumnSpacing = 11, RowSpacing = 11 };
-        types.Children.Add(QuizTypeCard("name", "guitar", "音名寻位", "看到音名，在 0–15 品整张指板上找到它。12 个音名里随机抽 10 个。"));
-        types.Children.Add(QuizTypeCard("degree", "sparkles", "级数寻位", $"看到「5 级」「♭3 级」，在 {MusicTheory.ScaleLabel(_rootPc, _scaleId)} 里找到它。"));
-        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Margin = new Thickness(0, 3, 0, 0) };
-        foot.Children.Add(Ui.HStack(6, new IconControl("clock", 13, Palette.Muted), Ui.T("约 2 分钟 · 任意八度都算对", 10, Palette.Muted, wrap: false)));
-        var start = Ui.Btn("开始 10 题挑战", "primary", "target", () => StartQuiz(_quizType), large: true);
+        var copy = Ui.VStack(3,
+            Ui.T("选择寻音模式", 16, Palette.Ink, FontWeight.SemiBold, wrap: false),
+            Ui.T("每轮 10 题，不限时，完成后自动记录成绩。", 12, Palette.Muted, lineHeight: 1.55));
+        var types = new AdaptiveGrid { MinItemWidth = 250, MaxColumns = 2, ColumnSpacing = 12, RowSpacing = 12 };
+        types.Children.Add(QuizTypeCard("name", "guitar", "音名寻位", "给出目标音名，在 0–15 品指板上点选对应位置。"));
+        types.Children.Add(QuizTypeCard("degree", "compass", "级数寻位", $"给出级数标记，在 {MusicTheory.ScaleLabel(_rootPc, _scaleId)} 中找到对应音。"));
+        var foot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12, Margin = new Thickness(0, 2, 0, 0) };
+        foot.Children.Add(Ui.HStack(6, new IconControl("clock", 13, Palette.Muted), Ui.T("约 2 分钟 · 任意八度均有效", 11.5, Palette.Muted, wrap: false)));
+        var start = Ui.Btn("开始 10 题挑战", "amber", "target", () => StartQuiz(_quizType));
         Grid.SetColumn(start, 1);
         foot.Children.Add(start);
-        _root.Children.Add(Ui.Card(Ui.VStack(14, copy, types, Ui.Divider(2, 0), foot), padding: 23, radius: 24));
+        _root.Children.Add(Ui.Card(Ui.VStack(14, copy, types, Ui.Divider(1, 0), foot), padding: 18, radius: 10));
     }
 
     private Button QuizTypeCard(string type, string icon, string title, string desc)
     {
         var active = _quizType == type;
-        var iconBox = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(12), Background = Palette.Brush(active ? Palette.Amber : Palette.Paper), Child = new IconControl(icon, 21, active ? Palette.Forest : Palette.InkSoft), VerticalAlignment = VerticalAlignment.Top };
-        var copy = Ui.VStack(3, Ui.T(title, 13, Palette.Ink, FontWeight.Bold, wrap: false), Ui.T(desc, 10, Palette.Muted, lineHeight: 1.65));
+        var iconBox = new Border
+        {
+            Width = 34,
+            Height = 34,
+            CornerRadius = new CornerRadius(7),
+            Background = Palette.Brush(active ? Palette.AmberSoft : Palette.PaperSoft),
+            Child = new IconControl(icon, 17, active ? Palette.AmberDeep : Palette.InkSoft),
+            VerticalAlignment = VerticalAlignment.Top,
+        };
+        var copy = Ui.VStack(3, Ui.T(title, 13.5, Palette.Ink, FontWeight.SemiBold, wrap: false), Ui.T(desc, 11.5, Palette.Muted, lineHeight: 1.5));
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 11 };
         Grid.SetColumn(iconBox, 0);
         Grid.SetColumn(copy, 1);
@@ -489,12 +427,15 @@ public sealed class AtlasPage : UserControl
         row.Children.Add(copy);
         var button = new Button
         {
-            Background = Palette.Brush(active ? "#FFFAF2" : Palette.SurfaceStrong),
-            BorderBrush = Palette.Brush(active ? Palette.AmberDeep : Palette.Line),
-            BorderThickness = new Thickness(active ? 1.6 : 1),
-            CornerRadius = new CornerRadius(18), Padding = new Thickness(15),
-            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Content = row, Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+            Background = Palette.Brush(active ? Palette.PaperSoft : Palette.Surface),
+            BorderBrush = Palette.Brush(active ? Palette.Amber : Palette.Line),
+            BorderThickness = new Thickness(active ? 1.5 : 1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Content = row,
+            Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
         };
         AutomationProperties.SetAutomationId(button, $"quiz-type-{type}");
         button.Click += (_, _) => { _quizType = type; Build(); };
@@ -548,37 +489,30 @@ public sealed class AtlasPage : UserControl
         var targetName = MusicTheory.DisplayPitchClass(question.TargetPc, _rootPc, _scaleId);
         var keyLabel = MusicTheory.ScaleLabel(_rootPc, _scaleId);
         var answered = _selected is not null;
-        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 10 };
-        var count = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        count.Children.Add(Ui.T("第 ", 10.5, Palette.Muted, FontWeight.Bold, wrap: false));
-        count.Children.Add(Ui.Display((_qIndex + 1).ToString(), 18, lineHeight: 20));
-        count.Children.Add(Ui.T($" / {_questions.Count} 题", 10.5, Palette.Muted, FontWeight.Bold, wrap: false));
-        top.Children.Add(count);
-        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5, VerticalAlignment = VerticalAlignment.Center };
+
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
+        top.Children.Add(Ui.Mono($"{_qIndex + 1} / {_questions.Count}", 13, Palette.Ink, FontWeight.Bold));
+        var dots = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         for (var index = 0; index < _questions.Count; index += 1)
         {
             var color = index < _answers.Count ? (_answers[index] ? Palette.Success : Palette.Danger) : index == _qIndex ? Palette.Amber : Palette.Line;
-            dots.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(4), Background = Palette.Brush(color), VerticalAlignment = VerticalAlignment.Center });
+            dots.Children.Add(new Border { Width = 7, Height = 7, CornerRadius = new CornerRadius(2), Background = Palette.Brush(color), VerticalAlignment = VerticalAlignment.Center });
         }
         Grid.SetColumn(dots, 1);
         top.Children.Add(dots);
-        var streak = Ui.HStack(4, new IconControl("sparkles", 12, _streak >= 2 ? Palette.AmberDeep : Palette.Muted), Ui.T($"连对 {_streak}", 10, _streak >= 2 ? Palette.AmberDeep : Palette.Muted, FontWeight.Bold, wrap: false));
+        var streak = Ui.Mono($"连对 {_streak}", 11, _streak >= 2 ? Palette.AmberDeep : Palette.Muted, FontWeight.SemiBold);
         Grid.SetColumn(streak, 2);
         top.Children.Add(streak);
-        var prompt = Ui.VStack(2,
-            Ui.T(_quizType == "name" ? "在指板上找到这个音" : $"在 {keyLabel} 里，找到", 10.5, Palette.Muted, FontWeight.SemiBold, wrap: false, alignment: TextAlignment.Center),
-            Ui.Display(_quizType == "name" ? targetName : $"{question.DegreeLabel} 级", 42, lineHeight: 48),
-            Ui.T(_quizType == "name" ? "任意八度都算对 · 点击你认为正确的位置" : $"这个级数的音是 {targetName} · 任意八度都算对", 9.5, Palette.MutedLight, wrap: false));
-        prompt.HorizontalAlignment = HorizontalAlignment.Center;
-        prompt.Margin = new Thickness(0, 8, 0, 8);
-        var progress = new LineProgress((_qIndex + (answered ? 1 : 0)) / (double)_questions.Count, Palette.Forest, Palette.Line, 4);
-        var hud = Ui.Card(Ui.VStack(8, top, prompt, progress), padding: 14, radius: 20);
-        _root.Children.Add(hud);
 
-        var head = new FlowPanel { HorizontalSpacing = 14, VerticalSpacing = 5 };
-        head.Children.Add(Ui.HStack(5, new Border { Width = 9, Height = 9, CornerRadius = new CornerRadius(5), Background = Palette.Brush("#1A183B2D"), BorderBrush = Palette.Brush("#4D183B2D"), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Center }, Ui.T("音名已隐藏", 9.5, Palette.Muted, FontWeight.SemiBold, wrap: false)));
-        head.Children.Add(Ui.T(answered ? "答案已标出，看看绿色位置" : "凭记忆点击位置 · 不确定也没关系，先选一个最像的", 9.5, Palette.Muted, wrap: false));
-        _root.Children.Add(head);
+        var prompt = Ui.VStack(3,
+            Ui.T(_quizType == "name" ? "在指板上找到目标音" : $"在 {keyLabel} 中找到", 11.5, Palette.Muted, FontWeight.Medium, wrap: false, alignment: TextAlignment.Center),
+            Ui.Mono(_quizType == "name" ? targetName : $"{question.DegreeLabel} 级", 32, Palette.Ink, FontWeight.Bold, alignment: TextAlignment.Center),
+            Ui.T(_quizType == "name" ? "任意八度均有效" : $"对应音名：{targetName}", 10.5, Palette.MutedLight, wrap: false, alignment: TextAlignment.Center));
+        prompt.HorizontalAlignment = HorizontalAlignment.Center;
+        prompt.Margin = new Thickness(0, 6, 0, 6);
+
+        var progress = new LineProgress((_qIndex + (answered ? 1 : 0)) / (double)_questions.Count, Palette.Amber, Palette.PaperDeep, 4);
+        _root.Children.Add(Ui.Card(Ui.VStack(8, top, prompt, progress), padding: 14, radius: 10));
 
         var board = new FretboardControl
         {
@@ -593,27 +527,35 @@ public sealed class AtlasPage : UserControl
         board.NoteClicked += OnQuizNote;
         _fbScroll = new ScrollViewer
         {
-            Content = new Border { Background = Palette.Brush(Palette.Surface), BorderBrush = Palette.Brush(Palette.Line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(22), Child = board },
+            Content = board,
             HorizontalScrollBarVisibility = Bounds.Width > 0 && Bounds.Width < 900 ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
         };
-        _root.Children.Add(_fbScroll);
+        _root.Children.Add(new Border
+        {
+            Background = Palette.Brush(Palette.Surface),
+            BorderBrush = Palette.Brush(Palette.Line),
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(4, 6, 4, 8),
+            Child = _fbScroll,
+        });
 
         if (_selected is { } selection)
         {
             var targetMidi = PreviewMidiForPc(question.TargetPc);
-            var iconBox = new Border { Width = 34, Height = 34, CornerRadius = new CornerRadius(17), Background = Palette.Brush(selection.Correct ? Palette.Success : Palette.Danger), Child = new IconControl(selection.Correct ? "check" : "x", 17, Palette.Cream, false, 2.6), VerticalAlignment = VerticalAlignment.Top };
+            var iconBox = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(6), Background = Palette.Brush(selection.Correct ? Palette.Success : Palette.Danger), Child = new IconControl(selection.Correct ? "check" : "x", 15, Palette.White, false, 2.5), VerticalAlignment = VerticalAlignment.Center };
             var clickedName = MusicTheory.DisplayPitchClass(selection.Pc, _rootPc, _scaleId);
             var title = selection.Correct
-                ? (_quizType == "name" ? $"答对了，这里就是 {targetName}。" : $"答对了，{targetName} 是 {keyLabel} 的 {question.DegreeLabel} 级。")
-                : "还差一点，看看绿色标出的位置。";
+                ? (_quizType == "name" ? $"正确 · {targetName}" : $"正确 · {targetName} ({question.DegreeLabel} 级)")
+                : $"错误 · 目标为 {targetName}";
             var detail = selection.Correct
-                ? $"{PositionSpoken(selection.String, selection.Fret)} · 记住这个形状，下一题继续。"
-                : $"你点的是 {clickedName}（{PositionSpoken(selection.String, selection.Fret)}），目标是 {targetName}。";
-            var copy = Ui.VStack(2, Ui.T(title, 11.5, Palette.Ink, FontWeight.Bold, lineHeight: 1.5), Ui.T(detail, 10, Palette.Muted, lineHeight: 1.55));
+                ? PositionSpoken(selection.String, selection.Fret)
+                : $"已点选 {clickedName}（{PositionSpoken(selection.String, selection.Fret)}），绿色标注为正确位置。";
+            var copy = Ui.VStack(2, Ui.T(title, 12.5, Palette.Ink, FontWeight.SemiBold), Ui.T(detail, 11.5, Palette.Muted));
             var actions = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6, HorizontalAlignment = HorizontalAlignment.Right };
             if (!selection.Correct)
-                actions.Children.Add(Ui.Btn("听目标音", "ghost", "volume", () => _services.PlayClip(_services.Synth.RenderSingleNote(targetMidi, Technique.Normal, 0.9, 0.82)), small: true));
+                actions.Children.Add(Ui.Btn("听目标音", "secondary", "volume", () => _services.PlayClip(_services.Synth.RenderSingleNote(targetMidi, Technique.Normal, 0.9, 0.82)), small: true));
             actions.Children.Add(Ui.Btn(_qIndex + 1 >= _questions.Count ? "查看结果" : "下一题", "primary", "arrow-right", GoNextQuestion, small: true, automationId: "quiz-next"));
             var feedback = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
             Grid.SetColumn(iconBox, 0);
@@ -622,13 +564,15 @@ public sealed class AtlasPage : UserControl
             feedback.Children.Add(iconBox);
             feedback.Children.Add(copy);
             feedback.Children.Add(actions);
-            _root.Children.Add(new Border { Background = Palette.Brush(selection.Correct ? Palette.SuccessSoft : "#F8E9E3"), BorderBrush = Palette.Brush(selection.Correct ? "#403C7858" : "#33AD4A3B"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(13), Child = feedback });
-        }
-        else
-        {
-            var hint = Ui.HStack(6, new IconControl("info", 13, Palette.Muted), Ui.T("答案提交后会立即显示正确位置，不需要赶时间。", 10, Palette.Muted, wrap: false));
-            hint.HorizontalAlignment = HorizontalAlignment.Center;
-            _root.Children.Add(hint);
+            _root.Children.Add(new Border
+            {
+                Background = Palette.Brush(selection.Correct ? Palette.SuccessSoft : Palette.DangerSoft),
+                BorderBrush = Palette.Brush(selection.Correct ? "#402C7A4B" : "#40C13B2E"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Padding = new Thickness(13),
+                Child = feedback,
+            });
         }
     }
 
@@ -681,7 +625,7 @@ public sealed class AtlasPage : UserControl
         _quizClock.Stop();
         _phase = "result";
         _services.Store.RecordAtlasRound(_correctCount, _questions.Count, _elapsed, _bestStreak, _quizType, _noteStats);
-        _services.Toast($"寻音挑战完成 · {_correctCount}/{_questions.Count} 正确，已记录");
+        _services.Toast($"寻音挑战完成 · {_correctCount}/{_questions.Count} 正确");
         Build();
     }
 
@@ -689,40 +633,41 @@ public sealed class AtlasPage : UserControl
     {
         var total = Math.Max(1, _questions.Count);
         var accuracy = _correctCount / (double)total;
-        var message = accuracy >= 0.9 ? "指板开始听你的了。" : accuracy >= 0.7 ? "位置感正在成形。" : accuracy >= 0.5 ? "路线已经出现，再多走几遍。" : "慢一点，先把根音找稳。";
         var ring = new ProgressRingControl
         {
-            Value = accuracy, RingSize = 178, StrokeWidth = 10, Color = Palette.Amber, TrackColor = "#1A183B2D",
-            CenterMain = _correctCount.ToString(), CenterSub = $"/ {total} 正确", MainSize = 52, MainColor = Palette.Ink, SubColor = Palette.Muted,
+            Value = accuracy, RingSize = 132, StrokeWidth = 8, Color = Palette.Amber, TrackColor = Palette.PaperDeep,
+            CenterMain = _correctCount.ToString(), CenterSub = $"/ {total} 正确", MainSize = 36, MainColor = Palette.Ink, SubColor = Palette.Muted,
         };
         var weak = _noteStats.Where(pair => pair.Value.Wrong > 0).OrderByDescending(pair => pair.Value.Wrong).Select(pair => MusicTheory.DisplayPitchClass(int.Parse(pair.Key), _rootPc, _scaleId)).ToList();
-        var copy = new StackPanel { Spacing = 7 };
-        copy.Children.Add(Ui.Eyebrow("Round Complete"));
-        copy.Children.Add(Ui.Display(message, 34, lineHeight: 38));
-        var summary = $"{(_quizType == "name" ? "音名寻位" : "级数寻位")} · {MusicTheory.ScaleLabel(_rootPc, _scaleId)} · 用时 {_elapsed:0} 秒。" + (weak.Count > 0 ? $"这一轮最需要再认一认的是 {string.Join("、", weak.Take(3))}。" : "这一轮没有明显薄弱音，试试换一个调性再来。");
-        copy.Children.Add(Ui.T(summary, 10.5, Palette.Muted, lineHeight: 1.7, maxWidth: 560));
-        var stats = new AdaptiveGrid { MinItemWidth = 100, MaxColumns = 4, ColumnSpacing = 7, RowSpacing = 7 };
+        var copy = new StackPanel { Spacing = 8 };
+        copy.Children.Add(Ui.T($"本轮完成 · {(_quizType == "name" ? "音名寻位" : "级数寻位")}", 18, Palette.Ink, FontWeight.SemiBold));
+        var summary = $"{MusicTheory.ScaleLabel(_rootPc, _scaleId)} · 用时 {_elapsed:0} 秒。" + (weak.Count > 0 ? $"错误音符：{string.Join("、", weak.Take(4))}。" : "本轮无错题。");
+        copy.Children.Add(Ui.T(summary, 12, Palette.Muted, lineHeight: 1.6, maxWidth: 560));
+
+        var stats = new AdaptiveGrid { MinItemWidth = 100, MaxColumns = 4, ColumnSpacing = 8, RowSpacing = 8 };
         stats.Children.Add(ResultStat("正确率", $"{Math.Round(accuracy * 100)}%"));
         stats.Children.Add(ResultStat("最长连对", $"{_bestStreak} 题"));
-        stats.Children.Add(ResultStat("本轮用时", $"{_elapsed:0} 秒"));
+        stats.Children.Add(ResultStat("用时", $"{_elapsed:0} 秒"));
         stats.Children.Add(ResultStat("历史最佳", $"{_services.State.AtlasProgress.BestScore}/10"));
         copy.Children.Add(stats);
+
         if (weak.Count > 0)
         {
             var weakRow = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 5 };
-            weakRow.Children.Add(Ui.T("需要再认一认", 9, Palette.Muted, FontWeight.Bold, wrap: false));
+            weakRow.Children.Add(Ui.T("错题音名", 11, Palette.Muted, FontWeight.SemiBold, wrap: false));
             foreach (var name in weak) weakRow.Children.Add(Ui.Badge(name, "clay"));
             copy.Children.Add(weakRow);
         }
-        var actions = new FlowPanel { HorizontalSpacing = 7, VerticalSpacing = 7 };
+        var actions = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 8 };
         actions.Children.Add(Ui.Btn("再来一轮", "primary", "rotate", () => StartQuiz(_quizType), automationId: "quiz-again"));
-        actions.Children.Add(Ui.Btn("换个题型", "secondary", null, () => { _phase = "setup"; _selected = null; _revealedPc = null; _wrongCell = null; Build(); }, automationId: "quiz-change-type"));
-        actions.Children.Add(Ui.Btn("去跟练", "ghost", "arrow-right", () => _services.Navigate("/library")));
+        actions.Children.Add(Ui.Btn("切换模式", "secondary", null, () => { _phase = "setup"; _selected = null; _revealedPc = null; _wrongCell = null; Build(); }, automationId: "quiz-change-type"));
+        actions.Children.Add(Ui.Btn("练习曲库", "ghost", "arrow-right", () => _services.Navigate("/library")));
         copy.Children.Add(actions);
-        var main = new SplitLayout { SideWidth = 210, Gap = 24, Breakpoint = 620, Children = { new Border { Child = ring, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, copy } };
-        _root.Children.Add(Ui.Card(main, padding: 24, radius: 24));
+
+        var main = new SplitLayout { SideWidth = 160, Gap = 20, Breakpoint = 620, Children = { copy, new Border { Child = ring, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center } } };
+        _root.Children.Add(Ui.Card(main, padding: 20, radius: 10));
     }
 
     private static Control ResultStat(string label, string value) =>
-        Ui.Card(Ui.VStack(2, Ui.T(label, 8.5, Palette.Muted, FontWeight.Bold, wrap: false), Ui.Display(value, 18, lineHeight: 21)), padding: 9, radius: 12, background: Palette.SurfaceStrong);
+        Ui.Card(Ui.VStack(2, Ui.T(label, 10.5, Palette.Muted, FontWeight.Medium, wrap: false), Ui.Mono(value, 16, Palette.Ink, FontWeight.Bold)), padding: 10, radius: 8, background: Palette.PaperSoft);
 }

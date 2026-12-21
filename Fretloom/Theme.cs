@@ -11,43 +11,69 @@ namespace Fretloom;
 
 public static class Palette
 {
-    public const string Paper = "#F3EFE4";
-    public const string PaperDeep = "#E9E2D2";
-    public const string PaperSoft = "#F8F5EC";
-    public const string Surface = "#FCF9F2";
-    public const string SurfaceStrong = "#FFFDF8";
-    public const string Ink = "#182B22";
-    public const string InkSoft = "#2E4136";
-    public const string Muted = "#69766C";
-    public const string MutedLight = "#8A958B";
-    public const string Line = "#DED7C7";
-    public const string LineStrong = "#C8BFAB";
-    public const string Forest = "#183B2D";
-    public const string Forest2 = "#214A39";
-    public const string Forest3 = "#2F5D49";
-    public const string ForestSoft = "#DBE6DC";
-    public const string Sage = "#DCE5D4";
-    public const string SageDeep = "#6F8D76";
-    public const string Amber = "#E8914A";
-    public const string AmberDeep = "#C56D2F";
-    public const string AmberSoft = "#F7E4CD";
-    public const string AmberInk = "#8D4A1A";
-    public const string Gold = "#E4BA6C";
-    public const string Clay = "#C36A4F";
-    public const string ClaySoft = "#F0D9CE";
-    public const string ClayInk = "#7F3D2B";
-    public const string Success = "#3C7858";
-    public const string SuccessSoft = "#DCEBDD";
-    public const string Danger = "#AD4A3B";
-    public const string DangerSoft = "#F5DDD7";
-    public const string Cream = "#F7F2E7";
-    public const string White = "#FFFDF8";
+    // Architectural stone & crisp studio surfaces
+    public const string Paper = "#F4F3EF";
+    public const string PaperDeep = "#EAE8E2";
+    public const string PaperSoft = "#FAF9F6";
+    public const string SidebarBg = "#ECEAE4";
+    public const string Surface = "#FFFFFF";
+    public const string SurfaceStrong = "#FFFFFF";
+
+    // Crisp neutral ink hierarchy
+    public const string Ink = "#1A1917";
+    public const string InkSoft = "#43413C";
+    public const string Muted = "#6F6C65";
+    public const string MutedLight = "#97938A";
+
+    // Hairlines
+    public const string Line = "#E4E1DA";
+    public const string LineStrong = "#CFCCC3";
+
+    // Hardware carbon (replaces cliché dark forest green)
+    public const string Forest = "#1E1D1B";
+    public const string Forest2 = "#2F2D2A";
+    public const string Forest3 = "#44413C";
+    public const string ForestSoft = "#ECEAE4";
+
+    // Studio semantic & secondary tones
+    public const string Sage = "#E6F1EA";
+    public const string SageDeep = "#3B6E52";
+
+    // Signature phosphor-bronze / copper instrument accent
+    public const string Amber = "#C85A32";
+    public const string AmberDeep = "#A94724";
+    public const string AmberSoft = "#F9EBE5";
+    public const string AmberInk = "#8D3B1D";
+    public const string Gold = "#D89B48";
+
+    public const string Clay = "#B54A3A";
+    public const string ClaySoft = "#F7E9E6";
+    public const string ClayInk = "#822F23";
+
+    public const string Success = "#2C7A4B";
+    public const string SuccessSoft = "#E6F4EC";
+    public const string Danger = "#C13B2E";
+    public const string DangerSoft = "#FCECEB";
+
+    // High-contrast light & dark utility washes
+    public const string Cream = "#FAFAF8";
+    public const string White = "#FFFFFF";
     public const string Transparent = "#00000000";
-    public const string InkWash = "#0D183B2D";
-    public const string CreamWash = "#1AF7F2E7";
-    public const string CreamWashStrong = "#2EF7F2E7";
-    public const string OnDarkMuted = "#A7B4AA";
-    public const string OnDarkFaint = "#7D9084";
+    public const string InkWash = "#0C1A1917";
+    public const string CreamWash = "#14FFFFFF";
+    public const string CreamWashStrong = "#24FFFFFF";
+    public const string OnDarkMuted = "#A8A49B";
+    public const string OnDarkFaint = "#78746C";
+
+    // Guitar luthiery & instrument canvas tokens
+    public const string FretboardBg = "#24211E";
+    public const string FretboardWell = "#1C1A18";
+    public const string FretWire = "#5D5750";
+    public const string BoneNut = "#E5DED1";
+    public const string StringLight = "#BCB3A6";
+    public const string StringWound = "#9B9082";
+    public const string InlayDot = "#726B62";
+    public const string StudioDark = "#1B1A18";
 
     private static readonly ConcurrentDictionary<string, IBrush> Brushes = new();
 
@@ -65,6 +91,7 @@ public static class Palette
                 "paper" => Paper,
                 "paperDeep" => PaperDeep,
                 "paperSoft" => PaperSoft,
+                "sidebarBg" => SidebarBg,
                 "surface" => Surface,
                 "surfaceStrong" => SurfaceStrong,
                 "ink" => Ink,
@@ -99,6 +126,8 @@ public static class Palette
                 "creamWashStrong" => CreamWashStrong,
                 "onDarkMuted" => OnDarkMuted,
                 "onDarkFaint" => OnDarkFaint,
+                "fretboardBg" => FretboardBg,
+                "studioDark" => StudioDark,
                 _ => Ink,
             };
             return new SolidColorBrush(Color.Parse(hex));
@@ -108,9 +137,9 @@ public static class Palette
 
 public static class AppTheme
 {
-    public static readonly FontFamily Sans = new("Segoe UI, Microsoft YaHei UI, Noto Sans CJK SC, sans-serif");
-    public static readonly FontFamily Display = new("Georgia, SimSun, Noto Serif CJK SC, serif");
-    public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, monospace");
+    public static readonly FontFamily Sans = new("Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif");
+    public static readonly FontFamily Display = new("Segoe UI, Microsoft YaHei UI, PingFang SC, Noto Sans CJK SC, sans-serif");
+    public static readonly FontFamily Mono = new("Cascadia Mono, Consolas, JetBrains Mono, monospace");
 }
 
 public static class Ui
@@ -137,21 +166,17 @@ public static class Ui
             Text = text,
             FontSize = size,
             FontFamily = display ? AppTheme.Display : AppTheme.Sans,
-            FontWeight = weight ?? (display ? FontWeight.Medium : FontWeight.Normal),
+            FontWeight = weight ?? (display ? FontWeight.SemiBold : FontWeight.Normal),
             FontStyle = italic ? FontStyle.Italic : FontStyle.Normal,
             Foreground = Palette.Brush(color),
             TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
             TextAlignment = alignment,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        // Most call sites pass a relative line-height multiplier (1.5, 1.75...); a few
-        // custom-drawn layouts pass an absolute pixel value. Support both.
         if (lineHeight is { } lh) block.LineHeight = lh <= 3 ? lh * size : lh;
         if (maxWidth is { } mw)
         {
             block.MaxWidth = mw;
-            // A max-width child of a StackPanel defaults to Stretch and gets centered;
-            // keep body copy left-aligned unless the caller explicitly asked otherwise.
             block.HorizontalAlignment = alignment switch
             {
                 TextAlignment.Center => HorizontalAlignment.Center,
@@ -163,27 +188,52 @@ public static class Ui
         return block;
     }
 
+    public static TextBlock Mono(
+        string text,
+        double size = 12,
+        string color = Palette.Ink,
+        FontWeight? weight = null,
+        bool wrap = false,
+        double? lineHeight = null,
+        TextAlignment alignment = TextAlignment.Left)
+    {
+        var block = new TextBlock
+        {
+            Text = text,
+            FontSize = size,
+            FontFamily = AppTheme.Mono,
+            FontWeight = weight ?? FontWeight.SemiBold,
+            Foreground = Palette.Brush(color),
+            TextWrapping = wrap ? TextWrapping.Wrap : TextWrapping.NoWrap,
+            TextAlignment = alignment,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (lineHeight is { } lh) block.LineHeight = lh <= 3 ? lh * size : lh;
+        return block;
+    }
+
     public static TextBlock Display(string text, double size, string color = Palette.Ink, bool italic = false, double? lineHeight = null, TextAlignment alignment = TextAlignment.Left)
-        => T(text, size, color, FontWeight.Medium, display: true, lineHeight: lineHeight ?? size * 1.12, italic: italic, alignment: alignment);
+        => T(text, size, color, FontWeight.SemiBold, display: true, lineHeight: lineHeight ?? size * 1.18, italic: false, alignment: alignment);
 
     public static TextBlock Eyebrow(string text, string color = Palette.Muted, bool plain = false)
-        => T(plain ? text : $"—  {text}", 10.5, color, FontWeight.Bold, wrap: false, letterSpacing: 1.1);
+        => T(text, 10.5, color, FontWeight.SemiBold, wrap: false, letterSpacing: 0.3);
 
     public static TextBlock Muted(string text, double size = 12, bool wrap = true, double? lineHeight = null, string color = Palette.Muted)
         => T(text, size, color, FontWeight.Normal, wrap: wrap, lineHeight: lineHeight);
 
-    public static Border Card(Control child, double padding = 20, double radius = 22, string background = Palette.Surface, string? border = Palette.Line, bool shadow = false)
+    public static Border Card(Control child, double padding = 18, double radius = 10, string background = Palette.Surface, string? border = Palette.Line, bool shadow = false)
     {
+        var crispRadius = radius > 12 ? 10 : radius;
         var result = new Border
         {
             Background = Palette.Brush(background),
             BorderBrush = border is null ? null : Palette.Brush(border),
             BorderThickness = border is null ? new Thickness(0) : new Thickness(1),
-            CornerRadius = new CornerRadius(radius),
+            CornerRadius = new CornerRadius(crispRadius),
             Padding = new Thickness(padding),
             Child = child,
         };
-        if (shadow) result.BoxShadow = BoxShadows.Parse("0 8 24 0 #0A183B2D");
+        if (shadow) result.BoxShadow = BoxShadows.Parse("0 2 10 0 #0A1A1917");
         return result;
     }
 
@@ -211,10 +261,10 @@ public static class Ui
         var (bg, fg, border) = variant switch
         {
             "amber" => (Palette.AmberSoft, Palette.AmberInk, Palette.Transparent),
-            "sage" => (Palette.Sage, "#38533E", Palette.Transparent),
+            "sage" => (Palette.Sage, Palette.SageDeep, Palette.Transparent),
             "forest" => (Palette.Forest, Palette.Cream, Palette.Transparent),
             "clay" => (Palette.ClaySoft, Palette.ClayInk, Palette.Transparent),
-            "outline" => (Palette.Transparent, Palette.InkSoft, Palette.LineStrong),
+            "outline" => (Palette.PaperSoft, Palette.InkSoft, Palette.Line),
             "onDark" => (Palette.CreamWash, Palette.Cream, Palette.CreamWashStrong),
             "danger" => (Palette.DangerSoft, Palette.Danger, Palette.Transparent),
             _ => (Palette.PaperDeep, Palette.InkSoft, Palette.Transparent),
@@ -224,11 +274,11 @@ public static class Ui
             Background = Palette.Brush(bg),
             BorderBrush = border == Palette.Transparent ? null : Palette.Brush(border),
             BorderThickness = border == Palette.Transparent ? new Thickness(0) : new Thickness(1),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(9, 4),
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(7, 3),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = T(text, 10, fg, FontWeight.Bold, wrap: false),
+            Child = T(text, 10.5, fg, FontWeight.SemiBold, wrap: false),
         };
     }
 
@@ -237,9 +287,9 @@ public static class Ui
         var (bg, fg, border) = variant switch
         {
             "amber" => (Palette.AmberSoft, Palette.AmberInk, Palette.Transparent),
-            "sage" => (Palette.Sage, "#38533E", Palette.Transparent),
+            "sage" => (Palette.Sage, Palette.SageDeep, Palette.Transparent),
             "onDark" => (Palette.CreamWash, Palette.Cream, Palette.CreamWashStrong),
-            "outline" => (Palette.Transparent, Palette.InkSoft, Palette.LineStrong),
+            "outline" => (Palette.PaperSoft, Palette.InkSoft, Palette.Line),
             _ => (Palette.PaperDeep, Palette.InkSoft, Palette.Transparent),
         };
         return new Border
@@ -247,21 +297,21 @@ public static class Ui
             Background = Palette.Brush(bg),
             BorderBrush = border == Palette.Transparent ? null : Palette.Brush(border),
             BorderThickness = border == Palette.Transparent ? new Thickness(0) : new Thickness(1),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(8, 4),
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(7, 3),
             HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center,
-            Child = HStack(5, new IconControl(icon, 11, fg, icon is "play" or "pause"), T(text, 10, fg, FontWeight.Bold, wrap: false)),
+            Child = HStack(5, new IconControl(icon, 11, fg, icon is "play" or "pause"), T(text, 10.5, fg, FontWeight.SemiBold, wrap: false)),
         };
     }
 
     private static (string Bg, string Fg, string Border, string Hover) Variant(string variant) => variant switch
     {
         "primary" => (Palette.Forest, Palette.Cream, Palette.Transparent, Palette.Forest2),
-        "amber" => (Palette.Amber, Palette.Forest, Palette.Transparent, "#F0A15D"),
-        "secondary" => (Palette.SurfaceStrong, Palette.Ink, Palette.LineStrong, Palette.White),
+        "amber" => (Palette.Amber, Palette.White, Palette.Transparent, Palette.AmberDeep),
+        "secondary" => (Palette.Surface, Palette.Ink, Palette.LineStrong, Palette.PaperSoft),
         "ghost" => (Palette.Transparent, Palette.InkSoft, Palette.Transparent, Palette.InkWash),
-        "danger" => (Palette.DangerSoft, Palette.Danger, "#33AD4A3B", "#F0CFC8"),
+        "danger" => (Palette.DangerSoft, Palette.Danger, "#33C13B2E", "#F6DCD9"),
         "onDark" => (Palette.CreamWash, Palette.Cream, Palette.CreamWashStrong, Palette.CreamWashStrong),
         "darkGhost" => (Palette.Transparent, Palette.Cream, Palette.Transparent, Palette.CreamWash),
         _ => (Palette.Forest, Palette.Cream, Palette.Transparent, Palette.Forest2),
@@ -286,9 +336,9 @@ public static class Ui
             Foreground = Palette.Brush(fg),
             BorderBrush = border == Palette.Transparent ? null : Palette.Brush(border),
             BorderThickness = border == Palette.Transparent ? new Thickness(0) : new Thickness(1),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(small ? 12 : large ? 21 : 16, small ? 6 : large ? 12 : 9),
-            MinHeight = small ? 34 : large ? 48 : 40,
+            CornerRadius = new CornerRadius(7),
+            Padding = new Thickness(small ? 11 : large ? 18 : 14, small ? 5 : large ? 10 : 7),
+            MinHeight = small ? 30 : large ? 42 : 36,
             Cursor = new Cursor(StandardCursorType.Hand),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
@@ -300,14 +350,14 @@ public static class Ui
         var content = new StackPanel
         {
             Orientation = Orientation.Horizontal,
-            Spacing = 7,
+            Spacing = 6,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
         };
         if (!string.IsNullOrEmpty(icon))
-            content.Children.Add(new IconControl(icon, small ? 13 : large ? 16 : 14, fg, icon is "play" or "pause"));
+            content.Children.Add(new IconControl(icon, small ? 12.5 : large ? 15 : 13.5, fg, icon is "play" or "pause"));
         if (!string.IsNullOrEmpty(label))
-            content.Children.Add(T(label, small ? 11 : large ? 13.5 : 12.5, fg, FontWeight.Bold, wrap: false, italic: italic));
+            content.Children.Add(T(label, small ? 11.5 : large ? 13 : 12.5, fg, FontWeight.SemiBold, wrap: false, italic: italic));
         button.Content = content;
         if (onClick is not null) button.Click += (_, _) => onClick();
         if (!disabled)
@@ -324,7 +374,7 @@ public static class Ui
         Action? onClick = null,
         string ariaLabel = "",
         string variant = "secondary",
-        double size = 38,
+        double size = 34,
         bool disabled = false,
         string? automationId = null,
         bool filled = false)
@@ -340,13 +390,13 @@ public static class Ui
             Foreground = Palette.Brush(fg),
             BorderBrush = border == Palette.Transparent ? null : Palette.Brush(border),
             BorderThickness = border == Palette.Transparent ? new Thickness(0) : new Thickness(1),
-            CornerRadius = new CornerRadius(size / 2),
+            CornerRadius = new CornerRadius(7),
             Cursor = new Cursor(StandardCursorType.Hand),
             HorizontalContentAlignment = HorizontalAlignment.Center,
             VerticalContentAlignment = VerticalAlignment.Center,
             IsEnabled = !disabled,
             Opacity = disabled ? 0.45 : 1,
-            Content = new IconControl(icon, size * 0.46, fg, filled || icon is "play" or "pause"),
+            Content = new IconControl(icon, size * 0.45, fg, filled || icon is "play" or "pause"),
             Focusable = true,
         };
         if (onClick is not null) button.Click += (_, _) => onClick();
@@ -370,13 +420,13 @@ public static class Ui
 
     public static Control SectionHeader(string eyebrow, string title, string? desc = null, Control? action = null)
     {
-        var copy = VStack(3, Eyebrow(eyebrow), Display(title, 24, lineHeight: 1.22));
-        if (!string.IsNullOrEmpty(desc)) copy.Children.Add(T(desc, 11.5, Palette.Muted, lineHeight: 1.6));
+        var copy = VStack(3, T(title, 15.5, Palette.Ink, FontWeight.SemiBold, lineHeight: 1.3));
+        if (!string.IsNullOrEmpty(desc)) copy.Children.Add(T(desc, 12, Palette.Muted, lineHeight: 1.55));
         if (action is null) return copy;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
         Grid.SetColumn(copy, 0);
         Grid.SetColumn(action, 1);
-        action.VerticalAlignment = VerticalAlignment.Bottom;
+        action.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(copy);
         grid.Children.Add(action);
         return grid;

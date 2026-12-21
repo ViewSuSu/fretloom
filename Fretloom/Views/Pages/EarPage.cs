@@ -13,17 +13,11 @@ using Fretloom.Services;
 namespace Fretloom.Views.Pages;
 
 /// <summary>
-/// Ear lab: interval, note-name and scale-degree listening drills.
-/// Code-built Avalonia port of the prototype's <c>Ear.tsx</c> (no XAML, no React).
-/// Each round is ten questions; the round is recorded once from the "next / see result" click.
+/// 耳力训练：音程听辨、听音辨名、音阶度数三种模式，每轮 10 题。
 /// </summary>
 public sealed class EarPage : UserControl
 {
     private const int RoundLength = 10;
-
-    // ------------------------------------------------------------------
-    //  Round model
-    // ------------------------------------------------------------------
 
     private sealed record EarOption(int Value, string Main, string Sub, string AriaLabel);
 
@@ -43,7 +37,6 @@ public sealed class EarPage : UserControl
     private sealed record ModeInfo(
         string Id,
         string Label,
-        string En,
         string TabDesc,
         string PromptTitle,
         string PromptDesc,
@@ -52,41 +45,19 @@ public sealed class EarPage : UserControl
 
     private static readonly ModeInfo[] Modes =
     [
-        new(
-            "interval", "音程听辨", "Interval", "两个音之间的距离",
-            "这两个音，相距多远？", "先听根音，再听目标音，判断它们之间的音程。", "根音 → 目标音",
-            "activity"),
-        new(
-            "note", "听音辨名", "Note", "C 大调里的七个音名",
-            "你听到的是哪个音？", "先听参照音 C，再听目标音，从 C D E F G A B 中选出它的音名。", "参照音 C → 目标音",
-            "music"),
-        new(
-            "degree", "音阶度数", "Degree", "在 C 大调里听出 1–7 级",
-            "它是 C 大调的第几级？", "先听主音 C（第 1 级），再听目标音，判断它落在 C 大调的哪一级。", "主音 C → 目标音",
-            "list"),
+        new("interval", "音程听辨", "两音之间的音程距离", "判断这两个音的音程", "先播放根音，再播放目标音。", "根音 → 目标音", "activity"),
+        new("note", "听音辨名", "C 大调七个音名", "判断目标音的音名", "先播放参照音 C，再播放目标音。", "参照音 C → 目标音", "music"),
+        new("degree", "音阶度数", "C 大调 1–7 级", "判断目标音的级数", "先播放主音 C（1 级），再播放目标音。", "主音 C → 目标音", "list"),
     ];
 
     private static readonly int[] CMajorPcs = MusicTheory.GetScalePcs(0, ScaleId.Major);
     private static readonly string[] Solfege = ["Do", "Re", "Mi", "Fa", "Sol", "La", "Si"];
-
-    private static readonly (int Min, string Title, string Note)[] ResultTiers =
-    [
-        (10, "满分。耳朵先于手指找到了音。", "十道题全部听对，音与音之间的距离已经很清晰。可以换个模式，或者把速度再提一点。"),
-        (8, "很稳，只差一点点。", "大多数声音都被你准确抓住了。把答错的题再听一遍，那种“差一点”的感觉会变成经验。"),
-        (6, "轮廓已经出来了。", "已经能辨认大半的声音。别急着加速，先哼出来，再选答案，准确率会慢慢涨上去。"),
-        (4, "方向对了，再听一遍。", "你已经开始听出声音的形状。答错时多听一次，对比正确答案与自己的选择，耳朵会记得更牢。"),
-        (0, "别急，耳朵正在热身。", "听不出不是问题，猜不出才是。先听根音，再哼出目标音，慢一点反而更快。"),
-    ];
 
     private static readonly double[] WaveHeights =
     [
         0.34, 0.58, 0.42, 0.76, 0.54, 0.90, 0.62, 0.44, 0.82,
         0.50, 0.70, 0.38, 0.64, 0.86, 0.48, 0.72, 0.40, 0.56,
     ];
-
-    // ------------------------------------------------------------------
-    //  Runtime state
-    // ------------------------------------------------------------------
 
     private readonly AppServices _services;
     private string _mode;
@@ -104,34 +75,26 @@ public sealed class EarPage : UserControl
     private double _finishedSeconds;
     private bool _focusPlayAfterRefresh;
 
-    // ------------------------------------------------------------------
-    //  Control references
-    // ------------------------------------------------------------------
-
     private sealed class ModeTabRefs
     {
         public required string Id { get; init; }
         public required Button Button { get; init; }
-        public required Border IconWrap { get; init; }
         public required IconControl Icon { get; init; }
         public required TextBlock Label { get; init; }
-        public required TextBlock En { get; init; }
         public required TextBlock Desc { get; init; }
     }
 
     private readonly List<ModeTabRefs> _modeTabs = [];
     private readonly List<TextBlock> _modeDescriptions = [];
-    private readonly List<TextBlock> _modeEnLabels = [];
     private readonly List<Border> _progressDots = [];
     private readonly DispatcherTimer _playbackTimer = new();
 
-    private TextBlock _bestBadgeText = null!;
+    private TextBlock _statsText = null!;
     private Border _quizCard = null!;
     private Border _resultCard = null!;
     private TextBlock _questionIndexText = null!;
     private TextBlock _correctBadgeText = null!;
     private LineProgress _progressBar = null!;
-    private TextBlock _promptEyebrow = null!;
     private TextBlock _promptTitle = null!;
     private TextBlock _promptDesc = null!;
     private Button _playButton = null!;
@@ -143,7 +106,6 @@ public sealed class EarPage : UserControl
     private TextBlock _stageHint = null!;
     private ContentControl _optionsHost = null!;
     private ContentControl _feedbackHost = null!;
-    private TextBlock _statsText = null!;
     private Button? _nextButton;
 
     public EarPage(AppServices services)
@@ -169,50 +131,29 @@ public sealed class EarPage : UserControl
     }
 
     private ModeInfo CurrentInfo => Modes.First(mode => mode.Id == _mode);
-
     private ModeInfo NextInfo => Modes[(Array.FindIndex(Modes, mode => mode.Id == _mode) + 1) % Modes.Length];
-
-    // ------------------------------------------------------------------
-    //  Page scaffold
-    // ------------------------------------------------------------------
 
     private Control BuildRoot()
     {
-        var header = Ui.PageTitle(
-            "耳力训练 · EAR LAB",
-            "让耳朵，先于手指找到音。",
-            "每轮十题。先听根音，再听目标音，把音程、音名与级数慢慢听成直觉。");
-
-        var best = CreateBadge("trophy", "本模式最佳 —", "sage");
-        _bestBadgeText = best.Text;
-        AutomationProperties.SetAutomationId(best.Badge, "ear-best");
-
-        _statsText = Ui.T("累计 0 轮 · 最佳正确率 —", 10.5, Palette.Muted, wrap: false);
-        _statsText.VerticalAlignment = VerticalAlignment.Center;
-        _statsText.HorizontalAlignment = HorizontalAlignment.Right;
+        _statsText = Ui.Mono("累计 0 轮 · 最佳 —", 11, Palette.Muted, FontWeight.Medium);
         AutomationProperties.SetAutomationId(_statsText, "ear-stats");
 
-        var metaRow = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-            ColumnSpacing = 10,
-        };
-        Grid.SetColumn(best.Badge, 0);
-        Grid.SetColumn(_statsText, 2);
-        metaRow.Children.Add(best.Badge);
-        metaRow.Children.Add(_statsText);
+        var header = Ui.PageTitle(
+            string.Empty,
+            "耳力训练",
+            "音程听辨、听音辨名与音阶度数测试，每轮 10 题。",
+            _statsText);
 
         _quizCard = BuildQuizCard();
 
         _resultCard = new Border
         {
             IsVisible = false,
-            CornerRadius = new CornerRadius(22),
-            Padding = new Thickness(22),
-            Background = DarkBrush(),
-            BorderBrush = Palette.Brush("#22F7F2E7"),
+            CornerRadius = new CornerRadius(10),
+            Padding = new Thickness(20),
+            Background = Palette.Brush(Palette.Surface),
+            BorderBrush = Palette.Brush(Palette.Line),
             BorderThickness = new Thickness(1),
-            BoxShadow = BoxShadows.Parse("0 14 36 0 #1A183B2D"),
             Focusable = true,
         };
         AutomationProperties.SetAutomationId(_resultCard, "ear-result");
@@ -221,106 +162,37 @@ public sealed class EarPage : UserControl
         mainHost.Children.Add(_quizCard);
         mainHost.Children.Add(_resultCard);
 
-        // One centered column: the header, a quiet meta row, the three mode cards and
-        // the active quiz / result card. MainView supplies the surrounding ScrollViewer.
-        return new StackPanel
+        var body = new StackPanel
         {
             Orientation = Orientation.Vertical,
             Spacing = 14,
-            MaxWidth = 860,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            Children =
-            {
-                header,
-                metaRow,
-                BuildModeTabs(),
-                mainHost,
-            },
-        };
-    }
-
-    private static (Border Badge, TextBlock Text) CreateBadge(string icon, string text, string variant)
-    {
-        var (bg, fg) = variant switch
-        {
-            "sage" => (Palette.Sage, "#38533E"),
-            "amber" => (Palette.AmberSoft, Palette.AmberInk),
-            _ => (Palette.PaperDeep, Palette.InkSoft),
-        };
-        var label = Ui.T(text, 10, fg, FontWeight.Bold, wrap: false);
-        var badge = new Border
-        {
-            Background = Palette.Brush(bg),
-            CornerRadius = new CornerRadius(99),
-            Padding = new Thickness(9, 4),
+            MaxWidth = 920,
             HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = Ui.HStack(5, new IconControl(icon, 11, fg), label),
+            Children = { BuildModeTabs(), mainHost },
         };
-        return (badge, label);
+
+        return Ui.VStack(16, header, body);
     }
-
-    private static IBrush DarkBrush() => new LinearGradientBrush
-    {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-        EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-        GradientStops =
-        {
-            new GradientStop(Color.Parse("#1C4233"), 0),
-            new GradientStop(Color.Parse("#122E23"), 1),
-        },
-    };
-
-    private static IBrush StageBrush() => new LinearGradientBrush
-    {
-        StartPoint = new RelativePoint(0, 0, RelativeUnit.Relative),
-        EndPoint = new RelativePoint(1, 1, RelativeUnit.Relative),
-        GradientStops =
-        {
-            new GradientStop(Color.Parse("#1D4535"), 0),
-            new GradientStop(Color.Parse("#143226"), 0.62),
-            new GradientStop(Color.Parse("#0F291E"), 1),
-        },
-    };
-
-    // ------------------------------------------------------------------
-    //  Mode tabs
-    // ------------------------------------------------------------------
 
     private Control BuildModeTabs()
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 10 };
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 8 };
         for (var index = 0; index < Modes.Length; index += 1)
         {
             var info = Modes[index];
-            var icon = new IconControl(info.Icon, 15, Palette.InkSoft);
-            var iconWrap = new Border
-            {
-                Width = 28,
-                Height = 28,
-                CornerRadius = new CornerRadius(9),
-                Background = Palette.Brush(Palette.Paper),
-                Child = icon,
-                HorizontalAlignment = HorizontalAlignment.Left,
-            };
-            var label = Ui.T(info.Label, 12.5, Palette.Ink, FontWeight.Bold, wrap: false);
-            var en = Ui.T(info.En, 9, Palette.MutedLight, FontWeight.Bold, wrap: false, letterSpacing: 0.8);
-            var desc = Ui.T(info.TabDesc, 10, Palette.Muted, lineHeight: 1.45);
+            var icon = new IconControl(info.Icon, 15, Palette.Muted);
+            var label = Ui.T(info.Label, 13, Palette.Ink, FontWeight.SemiBold, wrap: false);
+            var desc = Ui.T(info.TabDesc, 11, Palette.Muted, lineHeight: 1.4);
             _modeDescriptions.Add(desc);
-            _modeEnLabels.Add(en);
 
-            var labelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 5 };
-            labelRow.Children.Add(label);
-            labelRow.Children.Add(en);
-
-            var copy = Ui.VStack(6, iconWrap, labelRow, desc);
+            var copy = Ui.VStack(3, Ui.HStack(7, icon, label), desc);
             var button = new Button
             {
                 Background = Palette.Brush(Palette.Surface),
                 BorderBrush = Palette.Brush(Palette.Line),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(10, 10),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 10),
                 Content = copy,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 VerticalContentAlignment = VerticalAlignment.Top,
@@ -332,22 +204,10 @@ public sealed class EarPage : UserControl
             AutomationProperties.SetAutomationId(button, $"ear-mode-{info.Id}");
             var id = info.Id;
             button.Click += (_, _) => SwitchMode(id);
-            button.PointerEntered += (_, _) =>
-            {
-                if (_mode != id) button.BorderBrush = Palette.Brush(Palette.Forest3);
-            };
+            button.PointerEntered += (_, _) => { if (_mode != id) button.BorderBrush = Palette.Brush(Palette.LineStrong); };
             button.PointerExited += (_, _) => RefreshModeTabs();
 
-            _modeTabs.Add(new ModeTabRefs
-            {
-                Id = id,
-                Button = button,
-                IconWrap = iconWrap,
-                Icon = icon,
-                Label = label,
-                En = en,
-                Desc = desc,
-            });
+            _modeTabs.Add(new ModeTabRefs { Id = id, Button = button, Icon = icon, Label = label, Desc = desc });
             Grid.SetColumn(button, index);
             grid.Children.Add(button);
         }
@@ -361,13 +221,10 @@ public sealed class EarPage : UserControl
             var active = tab.Id == _mode;
             tab.Button.Background = Palette.Brush(active ? Palette.Forest : Palette.Surface);
             tab.Button.BorderBrush = Palette.Brush(active ? Palette.Forest : Palette.Line);
-            tab.IconWrap.Background = Palette.Brush(active ? Palette.Amber : Palette.Paper);
-            tab.Icon.Color = active ? Palette.Forest : Palette.InkSoft;
+            tab.Icon.Color = active ? Palette.Amber : Palette.Muted;
             tab.Icon.InvalidateVisual();
             tab.Label.Foreground = Palette.Brush(active ? Palette.Cream : Palette.Ink);
-            tab.En.Foreground = Palette.Brush(active ? Palette.Amber : Palette.MutedLight);
-            tab.Desc.Foreground = Palette.Brush(active ? "#CCF7F2E7" : Palette.Muted);
-            tab.Desc.Opacity = active ? 1 : 1;
+            tab.Desc.Foreground = Palette.Brush(active ? Palette.OnDarkMuted : Palette.Muted);
         }
     }
 
@@ -375,33 +232,17 @@ public sealed class EarPage : UserControl
     {
         var compact = Bounds.Width > 0 && Bounds.Width < 560;
         foreach (var desc in _modeDescriptions) desc.IsVisible = !compact;
-        foreach (var en in _modeEnLabels) en.IsVisible = !compact;
         if (_wave is not null) _wave.IsVisible = !compact;
     }
 
-    // ------------------------------------------------------------------
-    //  Quiz card
-    // ------------------------------------------------------------------
-
     private Border BuildQuizCard()
     {
-        // Progress row: 03 / 10  •  •  •  ...  [已答对 2]
-        var progressRow = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
-            ColumnSpacing = 10,
-        };
+        var progressRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 12 };
 
-        _questionIndexText = Ui.Display("1", 24, Palette.Ink, lineHeight: 1);
+        _questionIndexText = Ui.Mono("1 / 10", 13, Palette.Ink, FontWeight.Bold);
         AutomationProperties.SetAutomationId(_questionIndexText, "ear-question-index");
-        var counter = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        counter.Children.Add(_questionIndexText);
-        var ofLabel = Ui.T($"/ {RoundLength}", 10.5, Palette.Muted, FontWeight.Bold, wrap: false);
-        ofLabel.VerticalAlignment = VerticalAlignment.Bottom;
-        ofLabel.Margin = new Thickness(0, 0, 0, 3);
-        counter.Children.Add(ofLabel);
-        Grid.SetColumn(counter, 0);
-        progressRow.Children.Add(counter);
+        Grid.SetColumn(_questionIndexText, 0);
+        progressRow.Children.Add(_questionIndexText);
 
         var dots = new StackPanel
         {
@@ -409,56 +250,54 @@ public sealed class EarPage : UserControl
             Spacing = 4,
             VerticalAlignment = VerticalAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(8, 0, 0, 0),
         };
         for (var i = 0; i < RoundLength; i += 1)
         {
-            var dot = new Border
-            {
-                Width = 8,
-                Height = 8,
-                CornerRadius = new CornerRadius(4),
-                Background = Palette.Brush(Palette.PaperDeep),
-                VerticalAlignment = VerticalAlignment.Center,
-            };
+            var dot = new Border { Width = 8, Height = 8, CornerRadius = new CornerRadius(2), Background = Palette.Brush(Palette.PaperDeep), VerticalAlignment = VerticalAlignment.Center };
             _progressDots.Add(dot);
             dots.Children.Add(dot);
         }
         Grid.SetColumn(dots, 1);
         progressRow.Children.Add(dots);
 
-        var correctBadge = CreateBadge("check", "已答对 0", "sage");
-        _correctBadgeText = correctBadge.Text;
-        AutomationProperties.SetAutomationId(correctBadge.Badge, "ear-correct-count");
-        Grid.SetColumn(correctBadge.Badge, 2);
-        progressRow.Children.Add(correctBadge.Badge);
+        _correctBadgeText = Ui.Mono("答对 0", 11, Palette.SageDeep, FontWeight.SemiBold);
+        var correctBadge = new Border
+        {
+            Background = Palette.Brush(Palette.Sage),
+            CornerRadius = new CornerRadius(5),
+            Padding = new Thickness(8, 3),
+            Child = _correctBadgeText,
+        };
+        AutomationProperties.SetAutomationId(correctBadge, "ear-correct-count");
+        Grid.SetColumn(correctBadge, 2);
+        progressRow.Children.Add(correctBadge);
 
-        _progressBar = new LineProgress(0, Palette.Amber, Palette.PaperDeep, 5) { HorizontalAlignment = HorizontalAlignment.Stretch };
+        _progressBar = new LineProgress(0, Palette.Amber, Palette.PaperDeep, 4) { HorizontalAlignment = HorizontalAlignment.Stretch };
         AutomationProperties.SetAutomationId(_progressBar, "ear-progress");
 
-        _promptEyebrow = Ui.Eyebrow("Interval · 音程听辨");
-        _promptTitle = Ui.Display("这两个音，相距多远？", 27, lineHeight: 1.18);
+        _promptTitle = Ui.T("判断这两个音的音程", 17, Palette.Ink, FontWeight.SemiBold);
         AutomationProperties.SetAutomationId(_promptTitle, "ear-prompt-title");
-        _promptDesc = Ui.T("先听根音，再听目标音，判断它们之间的音程。", 11.5, Palette.Muted, lineHeight: 1.65);
-        var prompt = Ui.VStack(4, _promptEyebrow, _promptTitle, _promptDesc);
+        _promptDesc = Ui.T("先播放根音，再播放目标音。", 12, Palette.Muted);
+        var prompt = Ui.VStack(3, _promptTitle, _promptDesc);
 
-        // Listening stage (dark panel with the big play trigger).
-        _playIcon = new IconControl("play", 22, Palette.Forest, true);
+        // Dark audio playback bar
+        _playIcon = new IconControl("play", 19, Palette.White, true);
         _playCircle = new Border
         {
-            Width = 56,
-            Height = 56,
-            CornerRadius = new CornerRadius(28),
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(8),
             Background = Palette.Brush(Palette.Amber),
             Child = _playIcon,
             VerticalAlignment = VerticalAlignment.Center,
         };
-        _stageKicker = Ui.T("根音 → 目标音", 9.5, Palette.Amber, FontWeight.Bold, wrap: false, letterSpacing: 0.7);
-        _stageTitle = Ui.Display("点击播放", 21, Palette.Cream, lineHeight: 1.12);
+        _stageKicker = Ui.Mono("根音 → 目标音", 10, Palette.Amber, FontWeight.SemiBold);
+        _stageTitle = Ui.T("播放题目音频", 15, Palette.Cream, FontWeight.SemiBold, wrap: false);
         AutomationProperties.SetAutomationId(_stageTitle, "ear-play-title");
-        _stageHint = Ui.T("不会自动出声，准备好了再点", 10, Palette.OnDarkMuted, lineHeight: 1.5);
+        _stageHint = Ui.T("点击播放，可重复试听", 11, Palette.OnDarkMuted);
         var stageCopy = Ui.VStack(1, _stageKicker, _stageTitle, _stageHint);
         stageCopy.VerticalAlignment = VerticalAlignment.Center;
+
         var playContent = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 12 };
         Grid.SetColumn(_playCircle, 0);
         Grid.SetColumn(stageCopy, 1);
@@ -480,7 +319,7 @@ public sealed class EarPage : UserControl
         AutomationProperties.SetAutomationId(_playButton, "ear-play");
         AutomationProperties.SetName(_playButton, "播放题目");
         _playButton.Click += (_, _) => HandlePlay();
-        _playButton.PointerEntered += (_, _) => _playCircle.Background = Palette.Brush("#F0A15D");
+        _playButton.PointerEntered += (_, _) => _playCircle.Background = Palette.Brush(Palette.AmberDeep);
         _playButton.PointerExited += (_, _) => _playCircle.Background = Palette.Brush(Palette.Amber);
 
         _wave = new WaveBarsControl();
@@ -492,11 +331,9 @@ public sealed class EarPage : UserControl
 
         var stage = new Border
         {
-            CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(16, 14),
-            Background = StageBrush(),
-            BorderBrush = Palette.Brush("#22F7F2E7"),
-            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(14, 12),
+            Background = Palette.Brush(Palette.StudioDark),
             Child = stageGrid,
         };
 
@@ -512,8 +349,7 @@ public sealed class EarPage : UserControl
             Child = _feedbackHost,
         };
 
-        var root = Ui.VStack(13, progressRow, _progressBar, prompt, stage, _optionsHost, feedbackWrap);
-        return Ui.Card(root, padding: 20, radius: 22, shadow: true);
+        return Ui.Card(Ui.VStack(12, progressRow, _progressBar, prompt, stage, _optionsHost, feedbackWrap), padding: 18, radius: 10);
     }
 
     private void RefreshQuiz()
@@ -533,21 +369,17 @@ public sealed class EarPage : UserControl
         var question = _questions[_index];
         var answered = _selected >= 0;
 
-        _questionIndexText.Text = (_index + 1).ToString();
+        _questionIndexText.Text = $"{_index + 1} / {RoundLength}";
         for (var i = 0; i < _progressDots.Count; i += 1)
         {
-            string color;
-            if (i < _answers.Count) color = _answers[i] ? Palette.Success : Palette.Danger;
-            else if (i == _index) color = Palette.Amber;
-            else color = Palette.PaperDeep;
+            var color = i < _answers.Count ? (_answers[i] ? Palette.Success : Palette.Danger) : i == _index ? Palette.Amber : Palette.PaperDeep;
             _progressDots[i].Background = Palette.Brush(color);
         }
 
-        _correctBadgeText.Text = $"已答对 {_correct}";
+        _correctBadgeText.Text = $"答对 {_correct}";
         _progressBar.Value = (_index + (answered ? 1 : 0)) / (double)RoundLength;
         _progressBar.InvalidateVisual();
 
-        _promptEyebrow.Text = $"{info.En} · {info.Label}";
         _promptTitle.Text = info.PromptTitle;
         _promptDesc.Text = info.PromptDesc;
 
@@ -559,10 +391,7 @@ public sealed class EarPage : UserControl
         if (_focusPlayAfterRefresh)
         {
             _focusPlayAfterRefresh = false;
-            Dispatcher.UIThread.Post(() =>
-            {
-                if (!_phaseResult && _selected < 0) _playButton.Focus();
-            }, DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(() => { if (!_phaseResult && _selected < 0) _playButton.Focus(); }, DispatcherPriority.Input);
         }
     }
 
@@ -575,39 +404,37 @@ public sealed class EarPage : UserControl
         if (_isPlaying)
         {
             _stageTitle.Text = "正在播放…";
-            _stageHint.Text = "先听完，再作答";
+            _stageHint.Text = "聆听并辨别音高关系";
             _playIcon.IconName = "volume";
             _playIcon.Filled = false;
         }
         else if (answered)
         {
-            _stageTitle.Text = "再听一次";
-            _stageHint.Text = "对比正确答案，再听一遍";
+            _stageTitle.Text = "重听本题";
+            _stageHint.Text = "对照正确答案再次聆听";
             _playIcon.IconName = "play";
             _playIcon.Filled = true;
         }
         else if (_hasPlayed)
         {
             _stageTitle.Text = "再听一次";
-            _stageHint.Text = "没听清？再听一次，不着急";
+            _stageHint.Text = "确认后在下方选择答案";
             _playIcon.IconName = "play";
             _playIcon.Filled = true;
         }
         else
         {
-            _stageTitle.Text = "点击播放";
-            _stageHint.Text = "不会自动出声，准备好了再点";
+            _stageTitle.Text = "播放题目音频";
+            _stageHint.Text = "点击播放，可重复试听";
             _playIcon.IconName = "play";
             _playIcon.Filled = true;
         }
-        _playIcon.Color = Palette.Forest;
+        _playIcon.Color = Palette.White;
         _playIcon.InvalidateVisual();
         _wave.Active = _isPlaying;
         _wave.InvalidateVisual();
 
-        AutomationProperties.SetName(
-            _playButton,
-            _isPlaying ? "正在播放，请聆听" : _hasPlayed ? "再听一次" : "播放题目");
+        AutomationProperties.SetName(_playButton, _isPlaying ? "正在播放" : _hasPlayed ? "再听一次" : "播放题目");
     }
 
     private void RefreshOptions(EarQuestion question, bool answered)
@@ -627,7 +454,7 @@ public sealed class EarPage : UserControl
             var chosen = _selected == i;
             var isCorrect = i == question.CorrectIndex;
 
-            var bg = Palette.SurfaceStrong;
+            var bg = Palette.Surface;
             var border = Palette.LineStrong;
             var mainColor = Palette.Ink;
             var subColor = Palette.Muted;
@@ -640,50 +467,36 @@ public sealed class EarPage : UserControl
                 {
                     bg = Palette.Success;
                     border = Palette.Success;
-                    mainColor = Palette.Cream;
-                    subColor = "#D9F7F2E7";
+                    mainColor = Palette.White;
+                    subColor = "#D9FFFFFF";
                     mark = "check";
                 }
                 else if (chosen)
                 {
                     bg = Palette.Danger;
                     border = Palette.Danger;
-                    mainColor = Palette.Cream;
-                    subColor = "#D9F7F2E7";
+                    mainColor = Palette.White;
+                    subColor = "#D9FFFFFF";
                     mark = "x";
                 }
-                else
-                {
-                    opacity = 0.48;
-                }
+                else opacity = 0.45;
             }
 
-            var main = Ui.T(option.Main, intervalMode ? 13.5 : 21, mainColor, FontWeight.Bold, display: !intervalMode, wrap: false);
-            var sub = Ui.T(option.Sub, intervalMode ? 10.5 : 9.5, subColor, FontWeight.SemiBold, wrap: false);
+            var main = intervalMode
+                ? Ui.T(option.Main, 13.5, mainColor, FontWeight.SemiBold, wrap: false)
+                : Ui.Mono(option.Main, 18, mainColor, FontWeight.Bold);
+            var sub = Ui.Mono(option.Sub, intervalMode ? 11 : 9.5, subColor, FontWeight.Medium);
 
-            Control body;
-            if (intervalMode)
-            {
-                var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                row.Children.Add(main);
-                row.Children.Add(sub);
-                body = row;
-            }
-            else
-            {
-                var stack = new StackPanel { Orientation = Orientation.Vertical, Spacing = 0, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-                stack.Children.Add(main);
-                stack.Children.Add(sub);
-                body = stack;
-            }
+            Control body = intervalMode
+                ? new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { main, sub } }
+                : new StackPanel { Orientation = Orientation.Vertical, Spacing = 1, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Children = { main, sub } };
 
             var content = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 2 };
             Grid.SetColumn(body, 0);
             content.Children.Add(body);
             if (mark is not null)
             {
-                var markIcon = new IconControl(mark, 13, Palette.Cream, false, 2.8);
-                markIcon.VerticalAlignment = VerticalAlignment.Center;
+                var markIcon = new IconControl(mark, 13, Palette.White, false, 2.5) { VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(markIcon, 1);
                 content.Children.Add(markIcon);
             }
@@ -693,9 +506,9 @@ public sealed class EarPage : UserControl
                 Background = Palette.Brush(bg),
                 BorderBrush = Palette.Brush(border),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(14),
+                CornerRadius = new CornerRadius(8),
                 Padding = new Thickness(intervalMode ? 10 : 6, intervalMode ? 12 : 10),
-                MinHeight = intervalMode ? 58 : 70,
+                MinHeight = intervalMode ? 52 : 64,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Stretch,
                 VerticalContentAlignment = VerticalAlignment.Center,
@@ -706,27 +519,10 @@ public sealed class EarPage : UserControl
                 Opacity = opacity,
             };
             AutomationProperties.SetAutomationId(button, $"ear-option-{i}");
-            var spokenState = answered
-                ? isCorrect
-                    ? "，正确答案"
-                    : chosen
-                        ? "，你的选择，回答错误"
-                        : string.Empty
-                : string.Empty;
-            AutomationProperties.SetName(button, $"{option.AriaLabel}{spokenState}");
-
             if (!answered)
             {
-                button.PointerEntered += (_, _) =>
-                {
-                    button.Background = Palette.Brush(Palette.White);
-                    button.BorderBrush = Palette.Brush(Palette.InkSoft);
-                };
-                button.PointerExited += (_, _) =>
-                {
-                    button.Background = Palette.Brush(bg);
-                    button.BorderBrush = Palette.Brush(border);
-                };
+                button.PointerEntered += (_, _) => { button.Background = Palette.Brush(Palette.PaperSoft); button.BorderBrush = Palette.Brush(Palette.Amber); };
+                button.PointerExited += (_, _) => { button.Background = Palette.Brush(bg); button.BorderBrush = Palette.Brush(border); };
             }
 
             var optionIndex = i;
@@ -743,53 +539,36 @@ public sealed class EarPage : UserControl
 
         if (!answered)
         {
-            var hintGrid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 7 };
-            var infoIcon = new IconControl("info", 13, Palette.MutedLight);
-            infoIcon.VerticalAlignment = VerticalAlignment.Top;
-            infoIcon.Margin = new Thickness(0, 2, 0, 0);
-            Grid.SetColumn(infoIcon, 0);
-            var hintText = Ui.T("听完后，从上面选出你的答案。选错也没关系，先相信耳朵。", 11, Palette.Muted, lineHeight: 1.6);
-            Grid.SetColumn(hintText, 1);
-            hintGrid.Children.Add(infoIcon);
-            hintGrid.Children.Add(hintText);
-            _feedbackHost.Content = hintGrid;
+            _feedbackHost.Content = Ui.T("聆听音频后选择对应答案。", 11.5, Palette.Muted);
             return;
         }
 
         var isCorrect = _selected == question.CorrectIndex;
         var accent = isCorrect ? Palette.Success : Palette.Danger;
-        var title = isCorrect ? "答对了。" : "差一点。";
+        var title = isCorrect ? $"正确 · {question.AnswerText}" : $"错误 · 正确答案为 {question.AnswerText}";
         var body = isCorrect
-            ? $"答案就是 {question.AnswerText}。"
-            : $"正确答案是 {question.AnswerText}，你选的是 {question.Options[_selected].AriaLabel}。 点「再听一次」对比两个音，再继续。";
+            ? "点击继续下一题。"
+            : $"已选 {question.Options[_selected].AriaLabel}，可点击上方重听对比。";
 
         var iconWrap = new Border
         {
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(14),
+            Width = 26,
+            Height = 26,
+            CornerRadius = new CornerRadius(6),
             Background = Palette.Brush(accent),
-            Child = new IconControl(isCorrect ? "check" : "x", 14, Palette.Cream, false, 2.8),
-            VerticalAlignment = VerticalAlignment.Top,
+            Child = new IconControl(isCorrect ? "check" : "x", 14, Palette.White, false, 2.5),
+            VerticalAlignment = VerticalAlignment.Center,
         };
-        var copy = Ui.VStack(2,
-            Ui.T(title, 12.5, accent, FontWeight.Bold),
-            Ui.T(body, 11, Palette.InkSoft, lineHeight: 1.65));
+        var copy = Ui.VStack(1, Ui.T(title, 13, accent, FontWeight.SemiBold), Ui.T(body, 11.5, Palette.Muted));
 
-        var feedback = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 9 };
+        var feedback = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
         Grid.SetColumn(iconWrap, 0);
         Grid.SetColumn(copy, 1);
         feedback.Children.Add(iconWrap);
         feedback.Children.Add(copy);
 
         var isLast = _index == RoundLength - 1;
-        var next = Ui.Btn(
-            isLast ? "查看结果" : "下一题",
-            "primary",
-            "arrow-right",
-            onClick: HandleNext,
-            large: true,
-            automationId: "ear-next");
+        var next = Ui.Btn(isLast ? "查看结果" : "下一题", "primary", "arrow-right", onClick: HandleNext, automationId: "ear-next");
         _nextButton = next;
         next.VerticalAlignment = VerticalAlignment.Center;
 
@@ -801,15 +580,10 @@ public sealed class EarPage : UserControl
         _feedbackHost.Content = row;
     }
 
-    // ------------------------------------------------------------------
-    //  Answer flow
-    // ------------------------------------------------------------------
-
     private void HandlePlay()
     {
         if (_phaseResult) return;
         var question = _questions[_index];
-
         _playbackTimer.Stop();
         _services.StopAudio();
 
@@ -845,10 +619,7 @@ public sealed class EarPage : UserControl
         if (isCorrect) _correct += 1;
 
         RefreshQuiz();
-        Dispatcher.UIThread.Post(() =>
-        {
-            if (!_phaseResult && _selected >= 0) _nextButton?.Focus();
-        }, DispatcherPriority.Input);
+        Dispatcher.UIThread.Post(() => { if (!_phaseResult && _selected >= 0) _nextButton?.Focus(); }, DispatcherPriority.Input);
     }
 
     private void HandleNext()
@@ -864,7 +635,7 @@ public sealed class EarPage : UserControl
             _phaseResult = true;
             var accuracy = _correct / (double)RoundLength;
             _services.Store.RecordEarRound(_mode, _correct, RoundLength, _finishedSeconds, accuracy);
-            _services.Toast($"本轮完成 · 答对 {_correct}/{RoundLength}，正确率 {Math.Round(accuracy * 100)}%");
+            _services.Toast($"本轮完成 · 答对 {_correct}/{RoundLength} ({Math.Round(accuracy * 100)}%)");
             RefreshAll();
             Dispatcher.UIThread.Post(() => _resultCard.Focus(), DispatcherPriority.Input);
             return;
@@ -918,113 +689,63 @@ public sealed class EarPage : UserControl
     {
         var info = CurrentInfo;
         var progress = _services.State.EarProgress;
-        var best = progress.ByMode.TryGetValue(_mode, out var stat) && stat.Total > 0
-            ? (int)Math.Round(stat.Correct * 100.0 / stat.Total)
-            : (int?)null;
-        _bestBadgeText.Text = $"{info.Label}最佳 {(best is null ? "—" : $"{best}%")}";
-        var overallBest = progress.Rounds > 0 ? (int?)Math.Round(progress.BestAccuracy * 100) : null;
-        _statsText.Text = $"累计 {progress.Rounds} 轮 · 最佳正确率 {(overallBest is null ? "—" : $"{overallBest}%")}";
+        var modeBest = progress.ByMode.TryGetValue(_mode, out var stat) && stat.Total > 0
+            ? $"{(int)Math.Round(stat.Correct * 100.0 / stat.Total)}%"
+            : "—";
+        var overallBest = progress.Rounds > 0 ? $"{(int)Math.Round(progress.BestAccuracy * 100)}%" : "—";
+        _statsText.Text = $"{info.Label}最佳 {modeBest} · 累计 {progress.Rounds} 轮 · 总最佳 {overallBest}";
     }
-
-    // ------------------------------------------------------------------
-    //  Result card
-    // ------------------------------------------------------------------
 
     private Control BuildResult()
     {
         var info = CurrentInfo;
         var next = NextInfo;
         var accuracy = _correct / (double)RoundLength;
-        var tier = ResultTiers.First(entry => _correct >= entry.Min);
 
         var ring = new ProgressRingControl
         {
-            RingSize = 156,
-            StrokeWidth = 10,
+            RingSize = 118,
+            StrokeWidth = 7.5,
             Value = accuracy,
             Color = Palette.Amber,
-            TrackColor = "#26F7F2E7",
+            TrackColor = Palette.PaperDeep,
             CenterMain = _correct.ToString(),
-            CenterSub = $"/ {RoundLength} 正确",
-            MainSize = 44,
-            MainColor = Palette.Cream,
-            SubColor = Palette.OnDarkMuted,
-            Width = 156,
-            Height = 156,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Center,
+            CenterSub = $"/ {RoundLength}",
+            MainSize = 34,
+            MainColor = Palette.Ink,
+            SubColor = Palette.Muted,
         };
 
-        var badges = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        badges.Children.Add(Ui.BadgeWithIcon($"正确率 {Math.Round(accuracy * 100)}%", "target", "onDark"));
-        badges.Children.Add(Ui.BadgeWithIcon($"用时 {FormatSeconds(_finishedSeconds)}", "clock", "onDark"));
-        var progress = _services.State.EarProgress;
-        if (progress.ByMode.TryGetValue(_mode, out var stat) && stat.Total > 0)
-            badges.Children.Add(Ui.BadgeWithIcon($"本模式最佳 {(int)Math.Round(stat.Correct * 100.0 / stat.Total)}%", "trophy", "onDark"));
-
-        var copy = Ui.VStack(7,
-            Ui.Eyebrow($"Round Complete · {info.En} · {info.Label}", Palette.OnDarkMuted),
-            Ui.Display(tier.Title, 27, Palette.Cream, lineHeight: 1.2),
-            Ui.T(tier.Note, 11.5, Palette.OnDarkMuted, lineHeight: 1.7),
-            badges);
+        var copy = Ui.VStack(6,
+            Ui.T($"本轮完成 · {info.Label}", 18, Palette.Ink, FontWeight.SemiBold),
+            Ui.Mono($"正确率 {Math.Round(accuracy * 100)}% · 用时 {FormatSeconds(_finishedSeconds)}", 12, Palette.Muted, FontWeight.Medium));
         copy.VerticalAlignment = VerticalAlignment.Center;
 
-        // Two columns on desktop, stacked ring-over-copy on phones.
-        var top = new AdaptiveGrid
-        {
-            MinItemWidth = 180,
-            MaxColumns = 2,
-            ColumnSpacing = 20,
-            RowSpacing = 12,
-        };
+        var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 20 };
         top.Children.Add(ring);
+        Grid.SetColumn(copy, 1);
         top.Children.Add(copy);
-
-        // Per-question review.
-        var reviewHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        var reviewEyebrow = Ui.Eyebrow("Review · 逐题回顾", Palette.OnDarkMuted, plain: true);
-        var reviewCount = Ui.T($"答对 {_correct} 题 · 答错 {RoundLength - _correct} 题", 10, Palette.OnDarkMuted, FontWeight.SemiBold, wrap: false);
-        Grid.SetColumn(reviewEyebrow, 0);
-        Grid.SetColumn(reviewCount, 1);
-        reviewHead.Children.Add(reviewEyebrow);
-        reviewHead.Children.Add(reviewCount);
 
         var reviewDots = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
         for (var i = 0; i < RoundLength; i += 1)
         {
             var ok = i < _answers.Count && _answers[i];
-            var dot = new Border
+            reviewDots.Children.Add(new Border
             {
                 Width = 24,
                 Height = 24,
-                CornerRadius = new CornerRadius(12),
+                CornerRadius = new CornerRadius(6),
                 Background = Palette.Brush(ok ? Palette.Success : Palette.Danger),
-                Child = new IconControl(ok ? "check" : "x", 12, Palette.Cream, false, 2.6),
-                HorizontalAlignment = HorizontalAlignment.Left,
-            };
-            AutomationProperties.SetName(dot, $"第 {i + 1} 题，{(ok ? "答对" : "答错")}");
-            reviewDots.Children.Add(dot);
+                Child = new IconControl(ok ? "check" : "x", 12, Palette.White, false, 2.5),
+            });
         }
 
-        var review = Ui.VStack(8, reviewHead, reviewDots);
+        var actions = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 8 };
+        actions.Children.Add(Ui.Btn("再来一轮", "amber", "rotate", onClick: RestartRound, automationId: "ear-restart"));
+        actions.Children.Add(Ui.Btn($"切换至 {next.Label}", "secondary", "arrow-right", onClick: () => SwitchMode(next.Id), automationId: "ear-change-mode"));
 
-        var actions = new FlowPanel { HorizontalSpacing = 10, VerticalSpacing = 8 };
-        actions.Children.Add(Ui.Btn("再来一轮", "amber", "rotate", onClick: RestartRound, large: true, automationId: "ear-restart"));
-        actions.Children.Add(Ui.Btn($"换个模式 · {next.Label}", "onDark", "arrow-right", onClick: () => SwitchMode(next.Id), large: true, automationId: "ear-change-mode"));
-
-        return Ui.VStack(16, top, DarkDivider(), review, DarkDivider(), actions);
+        return Ui.VStack(14, top, Ui.Divider(), Ui.VStack(6, Ui.T("逐题结果", 12, Palette.Muted, FontWeight.SemiBold), reviewDots), Ui.Divider(), actions);
     }
-
-    private static Border DarkDivider() => new()
-    {
-        Height = 1,
-        Background = Palette.Brush("#26F7F2E7"),
-        HorizontalAlignment = HorizontalAlignment.Stretch,
-    };
-
-    // ------------------------------------------------------------------
-    //  Question generation (same rules as the prototype)
-    // ------------------------------------------------------------------
 
     private static List<EarQuestion> BuildQuestions(string mode)
     {
@@ -1050,19 +771,11 @@ public sealed class EarPage : UserControl
 
         var interval = pool[Random.Shared.Next(pool.Length)];
         var guard = 0;
-        while (interval == previousInterval && guard < 40)
-        {
-            interval = pool[Random.Shared.Next(pool.Length)];
-            guard += 1;
-        }
+        while (interval == previousInterval && guard < 40) { interval = pool[Random.Shared.Next(pool.Length)]; guard += 1; }
 
         var root = 48 + Random.Shared.Next(12);
         guard = 0;
-        while (root == previousRoot && guard < 40)
-        {
-            root = 48 + Random.Shared.Next(12);
-            guard += 1;
-        }
+        while (root == previousRoot && guard < 40) { root = 48 + Random.Shared.Next(12); guard += 1; }
 
         var distractors = pool.Where(value => value != interval).ToList();
         Shuffle(distractors);
@@ -1078,15 +791,9 @@ public sealed class EarPage : UserControl
 
         return new EarQuestion
         {
-            Kind = "interval",
-            RootMidi = root,
-            Interval = interval,
-            TargetKey = interval,
-            TargetMidi = root + interval,
-            Playback = [root, root + interval],
-            Options = options,
-            CorrectIndex = values.IndexOf(interval),
-            AnswerText = $"{answer.Cn} {answer.Abbr}",
+            Kind = "interval", RootMidi = root, Interval = interval, TargetKey = interval, TargetMidi = root + interval,
+            Playback = [root, root + interval], Options = options, CorrectIndex = values.IndexOf(interval),
+            AnswerText = $"{answer.Cn} ({answer.Abbr})",
         };
     }
 
@@ -1095,32 +802,21 @@ public sealed class EarPage : UserControl
         var previousPc = previous is { Kind: "note" } ? previous.TargetKey : -1;
         var index = Random.Shared.Next(CMajorPcs.Length);
         var guard = 0;
-        while (CMajorPcs[index] == previousPc && guard < 40)
-        {
-            index = Random.Shared.Next(CMajorPcs.Length);
-            guard += 1;
-        }
+        while (CMajorPcs[index] == previousPc && guard < 40) { index = Random.Shared.Next(CMajorPcs.Length); guard += 1; }
 
         var pc = CMajorPcs[index];
-        // C4 is the reference, so a C answer is played an octave up (C5) to keep it distinct.
         var targetMidi = pc == 0 ? 72 : 60 + pc;
         var options = new List<EarOption>(CMajorPcs.Length);
         for (var i = 0; i < CMajorPcs.Length; i += 1)
         {
-            var optionPc = CMajorPcs[i];
-            var name = MusicTheory.PitchNamesSharp[optionPc];
-            options.Add(new EarOption(optionPc, name, Solfege[i], $"{name}，{Solfege[i]}"));
+            var name = MusicTheory.PitchNamesSharp[CMajorPcs[i]];
+            options.Add(new EarOption(CMajorPcs[i], name, Solfege[i], $"{name}，{Solfege[i]}"));
         }
 
         return new EarQuestion
         {
-            Kind = "note",
-            TargetKey = pc,
-            TargetMidi = targetMidi,
-            Playback = [60, targetMidi],
-            Options = options,
-            CorrectIndex = index,
-            AnswerText = $"{MusicTheory.PitchNamesSharp[pc]}（{Solfege[index]}）",
+            Kind = "note", TargetKey = pc, TargetMidi = targetMidi, Playback = [60, targetMidi],
+            Options = options, CorrectIndex = index, AnswerText = $"{MusicTheory.PitchNamesSharp[pc]} ({Solfege[index]})",
         };
     }
 
@@ -1129,35 +825,21 @@ public sealed class EarPage : UserControl
         var previousDegree = previous is { Kind: "degree" } ? previous.TargetKey : -1;
         var index = Random.Shared.Next(CMajorPcs.Length);
         var guard = 0;
-        while (index + 1 == previousDegree && guard < 40)
-        {
-            index = Random.Shared.Next(CMajorPcs.Length);
-            guard += 1;
-        }
+        while (index + 1 == previousDegree && guard < 40) { index = Random.Shared.Next(CMajorPcs.Length); guard += 1; }
 
         var pc = CMajorPcs[index];
         var targetMidi = 60 + pc;
         var options = new List<EarOption>(CMajorPcs.Length);
         for (var i = 0; i < CMajorPcs.Length; i += 1)
         {
-            var optionPc = CMajorPcs[i];
-            var name = MusicTheory.PitchNamesSharp[optionPc];
-            options.Add(new EarOption(
-                i + 1,
-                (i + 1).ToString(),
-                $"{Solfege[i]} · {name}",
-                $"第 {i + 1} 级，{Solfege[i]}，{name}"));
+            var name = MusicTheory.PitchNamesSharp[CMajorPcs[i]];
+            options.Add(new EarOption(i + 1, (i + 1).ToString(), $"{Solfege[i]} · {name}", $"第 {i + 1} 级，{Solfege[i]}，{name}"));
         }
 
         return new EarQuestion
         {
-            Kind = "degree",
-            TargetKey = index + 1,
-            TargetMidi = targetMidi,
-            Playback = [60, targetMidi],
-            Options = options,
-            CorrectIndex = index,
-            AnswerText = $"第 {index + 1} 级 · {Solfege[index]}（{MusicTheory.PitchNamesSharp[pc]}）",
+            Kind = "degree", TargetKey = index + 1, TargetMidi = targetMidi, Playback = [60, targetMidi],
+            Options = options, CorrectIndex = index, AnswerText = $"第 {index + 1} 级 · {Solfege[index]} ({MusicTheory.PitchNamesSharp[pc]})",
         };
     }
 
@@ -1176,10 +858,6 @@ public sealed class EarPage : UserControl
         return $"{safe / 60}:{safe % 60:00}";
     }
 
-    // ------------------------------------------------------------------
-    //  Lifetime & keyboard
-    // ------------------------------------------------------------------
-
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
@@ -1190,24 +868,9 @@ public sealed class EarPage : UserControl
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         _playbackTimer.Stop();
-        if (_isPlaying)
-        {
-            _services.StopAudio();
-            _isPlaying = false;
-        }
+        if (_isPlaying) { _services.StopAudio(); _isPlaying = false; }
         base.OnDetachedFromVisualTree(e);
     }
-
-    protected override void OnKeyDown(KeyEventArgs e)
-    {
-        // Options, play and next are real buttons, so Tab / Enter / Space already work.
-        // Let the focused control handle its own keys; nothing extra is bound here.
-        base.OnKeyDown(e);
-    }
-
-    // ------------------------------------------------------------------
-    //  Decorative waveform
-    // ------------------------------------------------------------------
 
     private sealed class WaveBarsControl : Control
     {
@@ -1215,8 +878,8 @@ public sealed class EarPage : UserControl
 
         public WaveBarsControl()
         {
-            Width = 90;
-            Height = 42;
+            Width = 86;
+            Height = 36;
             IsHitTestVisible = false;
             VerticalAlignment = VerticalAlignment.Center;
             HorizontalAlignment = HorizontalAlignment.Right;
@@ -1225,8 +888,8 @@ public sealed class EarPage : UserControl
         public override void Render(DrawingContext context)
         {
             if (Bounds.Width <= 0 || Bounds.Height <= 0) return;
-            var brush = Active ? Palette.Brush(Palette.Amber) : Draw.Alpha(Palette.Cream, 70);
-            const double barWidth = 3;
+            var brush = Active ? Palette.Brush(Palette.Amber) : Draw.Alpha(Palette.Cream, 55);
+            const double barWidth = 2.5;
             const double gap = 2;
             var total = WaveHeights.Length * barWidth + (WaveHeights.Length - 1) * gap;
             var startX = Math.Max(0, (Bounds.Width - total) / 2);
@@ -1235,7 +898,7 @@ public sealed class EarPage : UserControl
             {
                 var height = Math.Max(3, WaveHeights[i] * Bounds.Height);
                 var rect = new Rect(startX + i * (barWidth + gap), centerY - height / 2, barWidth, height);
-                context.DrawRectangle(brush, null, rect, 1.5, 1.5);
+                context.DrawRectangle(brush, null, rect, 1, 1);
             }
         }
     }

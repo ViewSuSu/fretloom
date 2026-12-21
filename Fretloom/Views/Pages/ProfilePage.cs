@@ -17,18 +17,14 @@ using Fretloom.Services;
 namespace Fretloom.Views.Pages;
 
 /// <summary>
-/// 学习档案：个人资料与每日目标、练习统计、最近 7 天柱状图、最近练习列表、
-/// 音量设置、JSON 备份的导出 / 导入 / 重置，以及跨端信息。
-/// 所有数据来自本机 AppStore；修改资料、导入或重置后通过 Rebuild() 原地刷新。
+/// 学习档案：昵称与每日目标、练习统计、近 7 天统计、历史记录、音量设置及本地 JSON 备份。
 /// </summary>
 public sealed class ProfilePage : UserControl
 {
-    private const string RepoUrl = "https://github.com/ViewSuSu/fretloom";
-    private const string AppVersion = "1.0.1";
     private static readonly int[] GoalOptions = [5, 10, 15, 20, 30, 45, 60];
 
     private readonly AppServices _services;
-    private readonly StackPanel _root = new() { Orientation = Orientation.Vertical, Spacing = 22 };
+    private readonly StackPanel _root = new() { Orientation = Orientation.Vertical, Spacing = 16 };
     private readonly DispatcherTimer _volumeTimer = new() { Interval = TimeSpan.FromMilliseconds(160) };
 
     private TextBox? _nameBox;
@@ -47,7 +43,6 @@ public sealed class ProfilePage : UserControl
         Rebuild();
     }
 
-    /// <summary>Re-reads the latest store state and rebuilds the whole page in place.</summary>
     private void Rebuild()
     {
         FlushVolume();
@@ -57,79 +52,68 @@ public sealed class ProfilePage : UserControl
         _volumePercent = null;
 
         _root.Children.Add(Ui.PageTitle(
-            "学习档案 · YOUR PRACTICE",
-            "每一次摸琴，都算数。",
-            "你的练习记录只保存在本机。可随时导出备份，或从备份恢复。"));
+            string.Empty,
+            "学习档案",
+            "练习数据仅保存在本机，支持导出与恢复 JSON 备份。"));
         _root.Children.Add(BuildPersonalCard(state));
 
-        var main = new StackPanel { Orientation = Orientation.Vertical, Spacing = 20 };
+        var main = new StackPanel { Orientation = Orientation.Vertical, Spacing = 16 };
         main.Children.Add(BuildStats(state));
         main.Children.Add(BuildWeekCard(state));
         main.Children.Add(BuildRecentCard(state));
 
-        var side = new StackPanel { Orientation = Orientation.Vertical, Spacing = 20 };
+        var side = new StackPanel { Orientation = Orientation.Vertical, Spacing = 16 };
         side.Children.Add(BuildSettingsCard(state));
         side.Children.Add(BuildDataCard());
 
-        var split = new SplitLayout { SideWidth = 350, Gap = 18, Breakpoint = 880 };
+        var split = new SplitLayout { SideWidth = 330, Gap = 16, Breakpoint = 880 };
         split.Children.Add(main);
         split.Children.Add(side);
         _root.Children.Add(split);
     }
-
-    // ---------------------------------------------------------------- personal card
 
     private Control BuildPersonalCard(AppState state)
     {
         var profile = state.Profile;
         var name = string.IsNullOrWhiteSpace(profile.Name) ? "琴友" : profile.Name.Trim();
 
-        var avatarText = Ui.Display(InitialFor(name), 26, Palette.Cream, lineHeight: 1.0);
+        var avatarText = Ui.T(InitialFor(name), 18, Palette.Cream, FontWeight.SemiBold, wrap: false);
         avatarText.HorizontalAlignment = HorizontalAlignment.Center;
         var avatar = new Border
         {
-            Width = 62,
-            Height = 62,
-            CornerRadius = new CornerRadius(31),
+            Width = 44,
+            Height = 44,
+            CornerRadius = new CornerRadius(8),
             Background = Palette.Brush(Palette.Forest),
             Child = avatarText,
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Center,
         };
 
         var joined = ParseDateTime(profile.CreatedAt);
         var joinedLine = joined is { } created
-            ? $"加入于 {created:yyyy 年 M 月 d 日} · 第 {Math.Max(1, (DateTime.Today - created.Date).Days + 1)} 天"
-            : "从今天开始，记录每一次摸琴。";
+            ? $"创建于 {created:yyyy-MM-dd} · 第 {Math.Max(1, (DateTime.Today - created.Date).Days + 1)} 天"
+            : "本地存档";
 
-        var whoCopy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        whoCopy.Children.Add(Ui.Eyebrow("琴友档案 · PROFILE", Palette.AmberDeep));
-        whoCopy.Children.Add(Ui.Display(name, 28, Palette.Ink));
-        whoCopy.Children.Add(Ui.T(joinedLine, 11, Palette.Muted, lineHeight: 1.55));
-
-        var who = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        who.Children.Add(avatar);
-        who.Children.Add(whoCopy);
+        var who = Ui.HStack(12,
+            avatar,
+            Ui.VStack(2,
+                Ui.T(name, 17, Palette.Ink, FontWeight.SemiBold, wrap: false),
+                Ui.Mono(joinedLine, 11, Palette.Muted, FontWeight.Medium)));
 
         var nameBox = new TextBox
         {
             Text = _nameDraft ?? name,
-            PlaceholderText = "怎么称呼你？",
+            PlaceholderText = "输入昵称",
             MaxLength = 20,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             VerticalAlignment = VerticalAlignment.Center,
         };
         AutomationProperties.SetName(nameBox, "昵称");
         AutomationProperties.SetAutomationId(nameBox, "profile-name");
-        nameBox.KeyDown += (_, e) =>
-        {
-            if (e.Key != Key.Enter) return;
-            e.Handled = true;
-            SaveName();
-        };
+        nameBox.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; SaveName(); } };
         _nameBox = nameBox;
 
-        var saveButton = Ui.Btn("保存", "primary", "check", SaveName, automationId: "profile-save-name");
-        AutomationProperties.SetName(saveButton, "保存昵称");
+        var saveButton = Ui.Btn("保存", "primary", "check", SaveName, small: true, automationId: "profile-save-name");
         saveButton.VerticalAlignment = VerticalAlignment.Center;
 
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
@@ -138,71 +122,54 @@ public sealed class ProfilePage : UserControl
         nameRow.Children.Add(nameBox);
         nameRow.Children.Add(saveButton);
 
-        var nameBlock = new StackPanel { Orientation = Orientation.Vertical, Spacing = 6 };
-        nameBlock.Children.Add(Ui.T("昵称", 11, Palette.Muted, FontWeight.SemiBold, wrap: false));
-        nameBlock.Children.Add(nameRow);
-        nameBlock.Children.Add(Ui.T("最多 20 个字符；保存后会同步显示在侧边栏与首页。", 10, Palette.MutedLight, lineHeight: 1.55));
+        var identity = Ui.VStack(12,
+            who,
+            Ui.VStack(5, Ui.T("昵称", 11, Palette.Muted, FontWeight.SemiBold, wrap: false), nameRow));
 
-        var identity = new StackPanel { Orientation = Orientation.Vertical, Spacing = 14 };
-        identity.Children.Add(who);
-        identity.Children.Add(nameBlock);
-
-        // Daily goal column.
         var goal = Math.Max(1, profile.DailyGoalMin);
-        var goalColumn = new StackPanel { Orientation = Orientation.Vertical, Spacing = 10 };
-        goalColumn.Children.Add(RowBetween(
-            Ui.HStack(7, new IconControl("target", 15, Palette.AmberDeep), Ui.T("每日目标", 11.5, Palette.Ink, FontWeight.Bold, wrap: false)),
-            Ui.T($"{goal} 分钟 / 天", 11.5, Palette.AmberInk, FontWeight.Bold, wrap: false)));
-
         var options = GoalOptions.Contains(goal) ? GoalOptions : GoalOptions.Append(goal).OrderBy(value => value).ToArray();
-        var chips = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
+        var chips = new FlowPanel { HorizontalSpacing = 5, VerticalSpacing = 5 };
         foreach (var option in options)
         {
             var selected = option == goal;
-            var chip = Ui.Btn($"{option} 分钟", selected ? "amber" : "secondary", null, () => SelectGoal(option), small: true, automationId: $"profile-goal-{option}");
-            AutomationProperties.SetName(chip, selected ? $"每日目标 {option} 分钟（当前）" : $"每日目标 {option} 分钟");
+            var chip = Ui.Btn($"{option} 分", selected ? "amber" : "secondary", null, () => SelectGoal(option), small: true, automationId: $"profile-goal-{option}");
             chips.Children.Add(chip);
         }
-        goalColumn.Children.Add(chips);
-        goalColumn.Children.Add(Ui.T("选一个能坚持的数字。目标只影响首页与档案里的进度提示，不会限制你多练。", 10, Palette.MutedLight, lineHeight: 1.6));
 
         var todaySeconds = DateHelpers.TotalSecondsOn(state.Sessions, DateHelpers.ToDateKey());
         var goalSeconds = goal * 60.0;
         var todayRatio = goalSeconds <= 0 ? 0 : Math.Clamp(todaySeconds / goalSeconds, 0, 1);
         var reached = todaySeconds >= goalSeconds;
-        var todayNote = reached
-            ? "今天的目标已经达成，保持这份手感。"
-            : $"再练 {Math.Max(1, (int)Math.Ceiling((goalSeconds - todaySeconds) / 60.0))} 分钟就达标。";
 
-        var todayBlock = new StackPanel { Orientation = Orientation.Vertical, Spacing = 6 };
-        todayBlock.Children.Add(RowBetween(
-            Ui.HStack(6, new IconControl("flame", 13, reached ? Palette.Success : Palette.AmberDeep), Ui.T("今日进度", 11, Palette.Muted, FontWeight.SemiBold, wrap: false)),
-            Ui.T($"{DateHelpers.MinutesLabel(todaySeconds)} / {goal} 分钟", 11, Palette.Ink, FontWeight.Bold, wrap: false)));
-        todayBlock.Children.Add(new LineProgress(todayRatio, reached ? Palette.Success : Palette.Amber, Palette.Line, 6));
-        todayBlock.Children.Add(Ui.T(todayNote, 10, Palette.MutedLight, lineHeight: 1.55));
+        var todayBlock = Ui.VStack(6,
+            RowBetween(
+                Ui.T("今日进度", 11, Palette.Muted, FontWeight.SemiBold, wrap: false),
+                Ui.Mono($"{DateHelpers.MinutesLabel(todaySeconds)} / {goal} min", 11, Palette.Ink, FontWeight.SemiBold)),
+            new LineProgress(todayRatio, reached ? Palette.Success : Palette.Amber, Palette.PaperDeep, 5));
 
-        goalColumn.Children.Add(new Border { Height = 1, Background = Palette.Brush(Palette.Line), Margin = new Thickness(0, 2, 0, 2) });
-        goalColumn.Children.Add(todayBlock);
+        var goalColumn = Ui.VStack(10,
+            RowBetween(
+                Ui.T("每日目标", 11, Palette.Muted, FontWeight.SemiBold, wrap: false),
+                Ui.Mono($"{goal} min / 天", 11, Palette.AmberDeep, FontWeight.SemiBold)),
+            chips,
+            Ui.Divider(2, 2),
+            todayBlock);
 
-        var grid = new AdaptiveGrid { MinItemWidth = 300, MaxColumns = 2, ColumnSpacing = 28, RowSpacing = 20 };
+        var grid = new AdaptiveGrid { MinItemWidth = 300, MaxColumns = 2, ColumnSpacing = 28, RowSpacing = 18 };
         grid.Children.Add(identity);
         grid.Children.Add(goalColumn);
-        return Ui.Card(grid, padding: 22, radius: 22, background: Palette.Surface, border: Palette.Line);
+        return Ui.Card(grid, padding: 18, radius: 10);
     }
 
     private void SaveName()
     {
         var value = (_nameBox?.Text ?? string.Empty).Trim();
-        if (value.Length == 0)
-        {
-            _services.Toast("昵称不能为空，写一个称呼再保存吧。", "error");
-            return;
-        }
+        if (value.Length == 0) { _services.Toast("昵称不能为空。", "error"); return; }
         if (value.Length > 20) value = value[..20];
         _nameDraft = null;
         _confirmReset = false;
         _services.Store.UpdateProfile(name: value);
-        _services.Toast("昵称已保存。");
+        _services.Toast("昵称已保存");
         Rebuild();
     }
 
@@ -211,11 +178,10 @@ public sealed class ProfilePage : UserControl
         RememberDraft();
         _confirmReset = false;
         _services.Store.UpdateProfile(dailyGoalMin: minutes);
-        _services.Toast($"每日目标已设为 {minutes} 分钟。");
+        _services.Toast($"每日目标已设为 {minutes} 分钟");
         Rebuild();
     }
 
-    /// <summary>Keeps an unsaved nickname when another action rebuilds the page.</summary>
     private void RememberDraft()
     {
         if (_nameBox is not null) _nameDraft = _nameBox.Text ?? string.Empty;
@@ -246,90 +212,49 @@ public sealed class ProfilePage : UserControl
         return grid;
     }
 
-    // ---------------------------------------------------------------- stats
-
     private Control BuildStats(AppState state)
     {
         var sessions = state.Sessions;
         var totalSeconds = DateHelpers.TotalSeconds(sessions);
-        var totalMinutesText = totalSeconds <= 0
-            ? "0"
-            : totalSeconds < 60
-                ? "<1"
-                : ((int)Math.Round(totalSeconds / 60.0)).ToString("N0", CultureInfo.InvariantCulture);
+        var totalMinutesText = totalSeconds <= 0 ? "0" : totalSeconds < 60 ? "<1" : ((int)Math.Round(totalSeconds / 60.0)).ToString("N0", CultureInfo.InvariantCulture);
         var streak = DateHelpers.CalculateStreak(sessions);
         var bestStreak = DateHelpers.CalculateBestStreak(sessions);
-        var todaySeconds = DateHelpers.TotalSecondsOn(sessions, DateHelpers.ToDateKey());
         var completions = state.ExerciseProgress.Values.Sum(entry => Math.Max(0, entry.Completions));
         var exercisesTouched = state.ExerciseProgress.Count;
 
         var atlas = state.AtlasProgress;
-        var atlasAccuracy = atlas.TotalQuestions > 0
-            ? ((int)Math.Round(atlas.TotalCorrect * 100.0 / atlas.TotalQuestions)).ToString(CultureInfo.InvariantCulture)
-            : "—";
+        var atlasAccuracy = atlas.TotalQuestions > 0 ? ((int)Math.Round(atlas.TotalCorrect * 100.0 / atlas.TotalQuestions)).ToString(CultureInfo.InvariantCulture) : "—";
         var ear = state.EarProgress;
-        var earAccuracy = ear.TotalQuestions > 0
-            ? ((int)Math.Round(ear.TotalCorrect * 100.0 / ear.TotalQuestions)).ToString(CultureInfo.InvariantCulture)
-            : "—";
+        var earAccuracy = ear.TotalQuestions > 0 ? ((int)Math.Round(ear.TotalCorrect * 100.0 / ear.TotalQuestions)).ToString(CultureInfo.InvariantCulture) : "—";
 
-        var grid = new AdaptiveGrid { MinItemWidth = 132, MaxColumns = 3, ColumnSpacing = 10, RowSpacing = 10 };
-        grid.Children.Add(StatCard("clock", Palette.AmberDeep, Palette.AmberSoft, "累计练习", totalMinutesText, "分钟",
-            sessions.Count == 0 ? "还没有练习记录" : $"共 {sessions.Count} 次练习"));
-        grid.Children.Add(StatCard("flame", Palette.Clay, Palette.ClaySoft, "连续打卡", streak.ToString(CultureInfo.InvariantCulture), "天",
-            streak <= 0 ? "今天练一会儿就开始计时" : todaySeconds > 0 ? "今天也摸到琴了" : "昨天练过，今天续上就更好"));
-        grid.Children.Add(StatCard("trophy", "#8A611C", "#F3E6C8", "最长连续", bestStreak.ToString(CultureInfo.InvariantCulture), "天",
-            bestStreak <= 0 ? "等待你的第一次打卡" : "历史最佳纪录"));
-        grid.Children.Add(StatCard("music", "#38533E", Palette.Sage, "完成练习次数", completions.ToString(CultureInfo.InvariantCulture), "次",
-            exercisesTouched == 0 ? "还没有完整跟练过" : $"练过 {exercisesTouched} 首练习"));
-        grid.Children.Add(StatCard("target", Palette.Forest, Palette.ForestSoft, "寻音正确率", atlasAccuracy, atlas.TotalQuestions > 0 ? "%" : "",
-            atlas.TotalQuestions > 0 ? $"累计 {atlas.TotalQuestions} 题 · 最佳 {atlas.BestScore} 题" : "还没有做过寻音挑战"));
-        grid.Children.Add(StatCard("ear", Palette.ClayInk, "#F1E6D8", "耳力正确率", earAccuracy, ear.TotalQuestions > 0 ? "%" : "",
-            ear.TotalQuestions > 0 ? $"累计 {ear.TotalQuestions} 题 · {ear.Rounds} 轮" : "还没有做过耳力训练"));
+        var grid = new AdaptiveGrid { MinItemWidth = 148, MaxColumns = 3, ColumnSpacing = 10, RowSpacing = 10 };
+        grid.Children.Add(StatCard("累计练习", totalMinutesText, "分钟", sessions.Count == 0 ? "暂无记录" : $"共 {sessions.Count} 次"));
+        grid.Children.Add(StatCard("连续打卡", streak.ToString(CultureInfo.InvariantCulture), "天", bestStreak > 0 ? $"最长 {bestStreak} 天" : "未开始"));
+        grid.Children.Add(StatCard("完成练习", completions.ToString(CultureInfo.InvariantCulture), "次", exercisesTouched == 0 ? "暂无记录" : $"覆盖 {exercisesTouched} 首"));
+        grid.Children.Add(StatCard("寻音正确率", atlasAccuracy, atlas.TotalQuestions > 0 ? "%" : "", atlas.TotalQuestions > 0 ? $"{atlas.TotalQuestions} 题 · 最佳 {atlas.BestScore}" : "未测试"));
+        grid.Children.Add(StatCard("耳力正确率", earAccuracy, ear.TotalQuestions > 0 ? "%" : "", ear.TotalQuestions > 0 ? $"{ear.TotalQuestions} 题 · {ear.Rounds} 轮" : "未测试"));
+        grid.Children.Add(StatCard("历史最长", bestStreak.ToString(CultureInfo.InvariantCulture), "天", "连续练习纪录"));
 
-        return Ui.VStack(12,
-            Ui.SectionHeader("练习统计 · STATISTICS", "你的练习，一目了然。", "所有数字都来自本机的练习记录，练一次就更新一次。"),
-            grid);
+        return Ui.VStack(10, Ui.T("统计概览", 15, Palette.Ink, FontWeight.SemiBold), grid);
     }
 
-    private static Control StatCard(string icon, string iconFg, string iconBg, string label, string value, string unit, string sub)
+    private static Control StatCard(string label, string value, string unit, string sub)
     {
-        var bubble = new Border
-        {
-            Width = 28,
-            Height = 28,
-            CornerRadius = new CornerRadius(9),
-            Background = Palette.Brush(iconBg),
-            Child = new IconControl(icon, 14, iconFg, false, 2),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        var labelRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        labelRow.Children.Add(bubble);
-        labelRow.Children.Add(Ui.T(label, 10.5, Palette.Muted, FontWeight.Bold, wrap: false));
-
         var valueRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
-        var valueText = Ui.Display(value, 27, Palette.Ink, lineHeight: 1.0);
-        valueText.VerticalAlignment = VerticalAlignment.Bottom;
-        valueRow.Children.Add(valueText);
+        valueRow.Children.Add(Ui.Mono(value, 22, Palette.Ink, FontWeight.Bold, lineHeight: 1.0));
         if (unit.Length > 0)
         {
-            var unitText = Ui.T(unit, 10, Palette.Muted, FontWeight.SemiBold, wrap: false);
+            var unitText = Ui.T(unit, 11, Palette.Muted, FontWeight.Medium, wrap: false);
             unitText.VerticalAlignment = VerticalAlignment.Bottom;
-            unitText.Margin = new Thickness(0, 0, 0, 4);
+            unitText.Margin = new Thickness(0, 0, 0, 2);
             valueRow.Children.Add(unitText);
         }
 
-        return new Border
-        {
-            Background = Palette.Brush(Palette.Surface),
-            BorderBrush = Palette.Brush(Palette.Line),
-            BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(13, 13, 13, 14),
-            Child = Ui.VStack(8, labelRow, valueRow, Ui.T(sub, 9.5, Palette.MutedLight, lineHeight: 1.5)),
-        };
+        return Ui.Card(Ui.VStack(5,
+            Ui.T(label, 11, Palette.Muted, FontWeight.Medium, wrap: false),
+            valueRow,
+            Ui.T(sub, 10.5, Palette.MutedLight, wrap: false)), padding: 13, radius: 10);
     }
-
-    // ---------------------------------------------------------------- week chart
 
     private Control BuildWeekCard(AppState state)
     {
@@ -349,132 +274,65 @@ public sealed class ProfilePage : UserControl
         var hitDays = bars.Count(bar => bar.Seconds > 0 && bar.Seconds >= goalSeconds);
         var weekMinutes = DateHelpers.MinutesLabel(weekSeconds);
         var avgMinutes = weekSeconds <= 0 ? 0 : (int)Math.Round(weekSeconds / 60.0 / 7.0);
-        var weekGoal = goalSeconds * 7;
 
-        var title = new StackPanel { Orientation = Orientation.Vertical, Spacing = 3 };
-        title.Children.Add(Ui.Eyebrow("本周练习 · THIS WEEK", Palette.AmberDeep));
-        title.Children.Add(Ui.Display("最近 7 天", 24, Palette.Ink));
-        title.Children.Add(Ui.T($"{days[0].Date.Month} 月 {days[0].Date.Day} 日 — {days[6].Date.Month} 月 {days[6].Date.Day} 日", 10.5, Palette.Muted, wrap: false));
+        var left = Ui.VStack(2,
+            Ui.T("最近 7 天", 15, Palette.Ink, FontWeight.SemiBold, wrap: false),
+            Ui.Mono($"{days[0].Date:MM/dd} – {days[6].Date:MM/dd}", 10.5, Palette.Muted, FontWeight.Medium));
 
-        var totalText = Ui.Display($"{weekMinutes} 分钟", 22, Palette.Ink);
-        totalText.HorizontalAlignment = HorizontalAlignment.Right;
-        var totalCaption = Ui.T($"本周累计 · 目标 {goalMin} 分钟 / 天", 9.5, Palette.Muted, wrap: false, alignment: TextAlignment.Right);
-        totalCaption.HorizontalAlignment = HorizontalAlignment.Right;
-        var totalBlock = new StackPanel { Orientation = Orientation.Vertical, Spacing = 1, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom };
-        totalBlock.Children.Add(totalText);
-        totalBlock.Children.Add(totalCaption);
+        var right = Ui.VStack(1,
+            Ui.Mono($"{weekMinutes} 分钟", 16, Palette.Ink, FontWeight.Bold, alignment: TextAlignment.Right),
+            Ui.T($"达标 {hitDays}/7 天 · 日均 {avgMinutes}m", 10.5, Palette.Muted, alignment: TextAlignment.Right));
+        right.HorizontalAlignment = HorizontalAlignment.Right;
 
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
-        Grid.SetColumn(title, 0);
-        Grid.SetColumn(totalBlock, 1);
-        header.Children.Add(title);
-        header.Children.Add(totalBlock);
+        header.Children.Add(left);
+        Grid.SetColumn(right, 1);
+        header.Children.Add(right);
 
         var chart = new WeekChartControl
         {
             Bars = bars,
             GoalSeconds = goalSeconds,
-            ChartHeight = 148,
-            Height = 172,
+            ChartHeight = 136,
+            Height = 160,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Margin = new Thickness(0, 4, 0, 0),
         };
 
-        var badges = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        badges.Children.Add(Ui.BadgeWithIcon($"达标 {hitDays} / 7 天", "check", hitDays > 0 ? "sage" : "outline"));
-        badges.Children.Add(Ui.BadgeWithIcon($"练习 {activeDays} 天", "calendar", "default"));
-        badges.Children.Add(Ui.Badge($"日均 {avgMinutes} 分钟", "default"));
-
-        var goalNote = weekSeconds >= weekGoal
-            ? $"本周目标 {DateHelpers.MinutesLabel(weekGoal)} 分钟已达成，漂亮。"
-            : weekSeconds <= 0
-                ? $"本周还没有记录。每天 {goalMin} 分钟，从今天开始就算数。"
-                : $"本周目标 {DateHelpers.MinutesLabel(weekGoal)} 分钟，还差 {DateHelpers.MinutesLabel(weekGoal - weekSeconds)} 分钟。";
-
-        return Ui.Card(Ui.VStack(12,
-            header,
-            chart,
-            Ui.Divider(),
-            badges,
-            Ui.T(goalNote, 10.5, Palette.Muted, lineHeight: 1.6)), padding: 20, radius: 22);
+        return Ui.Card(Ui.VStack(10, header, chart), padding: 16, radius: 10);
     }
-
-    // ---------------------------------------------------------------- recent sessions
 
     private Control BuildRecentCard(AppState state)
     {
-        var ordered = state.Sessions
-            .OrderByDescending(SessionTime)
-            .Take(6)
-            .ToList();
+        var ordered = state.Sessions.OrderByDescending(SessionTime).Take(8).ToList();
         var total = state.Sessions.Count;
 
-        var header = Ui.SectionHeader(
-            "最近练习 · RECENT",
-            "最近练习",
-            total == 0 ? "每一次摸琴都会留在这里。" : "按时间倒序，这里显示最近 6 条练习。",
-            total > 0 ? Ui.Badge($"共 {total} 条记录", "outline") : null);
+        var header = RowBetween(
+            Ui.T("练习记录", 15, Palette.Ink, FontWeight.SemiBold, wrap: false),
+            Ui.Mono(total > 0 ? $"共 {total} 条" : "0 条", 11, Palette.Muted, FontWeight.Medium));
 
         Control body;
         if (ordered.Count == 0)
         {
-            var bubble = new Border
-            {
-                Width = 48,
-                Height = 48,
-                CornerRadius = new CornerRadius(24),
-                Background = Palette.Brush(Palette.AmberSoft),
-                Child = new IconControl("music", 21, Palette.AmberDeep, false, 1.8),
-                HorizontalAlignment = HorizontalAlignment.Center,
-            };
-            var start = Ui.Btn("去今日训练", "primary", "arrow-right", () => _services.Navigate("/"), automationId: "profile-empty-start");
-            start.HorizontalAlignment = HorizontalAlignment.Center;
-            body = new Border
-            {
-                Background = Palette.Brush(Palette.PaperSoft),
-                BorderBrush = Palette.Brush(Palette.Line),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(16),
-                Padding = new Thickness(20, 26, 20, 24),
-                Child = Ui.VStack(10,
-                    bubble,
-                    Ui.T("还没有练习记录", 14, Palette.Ink, FontWeight.SemiBold, alignment: TextAlignment.Center),
-                    Ui.T("从今日训练或任意一首练习曲开始，第一次练习会出现在这里。", 11, Palette.Muted, lineHeight: 1.7, alignment: TextAlignment.Center, maxWidth: 340),
-                    start),
-            };
+            body = Ui.VStack(8,
+                Ui.T("暂无练习记录。", 12, Palette.Muted),
+                Ui.Btn("前往今日练习", "secondary", "arrow-right", () => _services.Navigate("/"), small: true, automationId: "profile-empty-start"));
         }
         else
         {
             var list = new StackPanel { Orientation = Orientation.Vertical, Spacing = 0 };
             for (var index = 0; index < ordered.Count; index++)
             {
-                if (index > 0) list.Children.Add(new Border { Height = 1, Background = Palette.Brush(Palette.Line), Opacity = 0.7 });
+                if (index > 0) list.Children.Add(Ui.Divider(0, 0));
                 list.Children.Add(BuildSessionRow(ordered[index]));
             }
             body = list;
         }
 
-        var content = new StackPanel { Orientation = Orientation.Vertical, Spacing = 10 };
-        content.Children.Add(header);
-        if (ordered.Count > 0 && total > ordered.Count)
-            content.Children.Add(Ui.T($"仅显示最近 {ordered.Count} 条，共 {total} 条练习记录。", 10, Palette.MutedLight));
-        content.Children.Add(body);
-        return Ui.Card(content, padding: 20, radius: 22);
+        return Ui.Card(Ui.VStack(10, header, Ui.Divider(0, 0), body), padding: 16, radius: 10);
     }
 
     private static Control BuildSessionRow(PracticeSession session)
     {
-        var (icon, fg, bg) = SessionStyle(session.Type);
-        var bubble = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(12),
-            Background = Palette.Brush(bg),
-            Child = new IconControl(icon, 17, fg, false, 1.9),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-
         var titleText = string.IsNullOrWhiteSpace(session.Title) ? "练习记录" : session.Title.Trim();
         var title = Ui.T(titleText, 12.5, Palette.Ink, FontWeight.SemiBold, wrap: false);
         title.TextTrimming = TextTrimming.CharacterEllipsis;
@@ -482,30 +340,18 @@ public sealed class ProfilePage : UserControl
         var date = SessionTime(session);
         var metaParts = new List<string> { DateHelpers.FriendlyDate(date) };
         if (!string.IsNullOrWhiteSpace(session.Detail)) metaParts.Add(session.Detail.Trim());
-        var meta = Ui.T(string.Join(" · ", metaParts), 10.5, Palette.Muted, wrap: false);
+        var meta = Ui.T(string.Join(" · ", metaParts), 11, Palette.Muted, wrap: false);
         meta.TextTrimming = TextTrimming.CharacterEllipsis;
 
-        var copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
-        copy.Children.Add(title);
-        copy.Children.Add(meta);
+        var minutes = Ui.Mono($"{DateHelpers.MinutesLabel(session.Seconds)} min", 12, Palette.InkSoft, FontWeight.SemiBold);
+        minutes.VerticalAlignment = VerticalAlignment.Center;
 
-        var minutesText = Ui.Display(DateHelpers.MinutesLabel(session.Seconds), 17, Palette.Ink, lineHeight: 1.0);
-        minutesText.HorizontalAlignment = HorizontalAlignment.Right;
-        var minutesUnit = Ui.T("分钟", 9, Palette.MutedLight, FontWeight.Bold, wrap: false, alignment: TextAlignment.Right);
-        minutesUnit.HorizontalAlignment = HorizontalAlignment.Right;
-        var minutes = new StackPanel { Orientation = Orientation.Vertical, Spacing = 2, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-        minutes.Children.Add(minutesText);
-        minutes.Children.Add(minutesUnit);
-
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 11 };
-        Grid.SetColumn(bubble, 0);
-        Grid.SetColumn(copy, 1);
-        Grid.SetColumn(minutes, 2);
-        grid.Children.Add(bubble);
-        grid.Children.Add(copy);
+        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
+        grid.Children.Add(Ui.VStack(1, title, meta));
+        Grid.SetColumn(minutes, 1);
         grid.Children.Add(minutes);
 
-        return new Border { Padding = new Thickness(2, 11, 2, 11), Child = grid };
+        return new Border { Padding = new Thickness(0, 9), Child = grid };
     }
 
     private static DateTime SessionTime(PracticeSession session)
@@ -515,25 +361,10 @@ public sealed class ProfilePage : UserControl
         return DateHelpers.FromDateKey(session.Date ?? string.Empty);
     }
 
-    private static (string Icon, string Fg, string Bg) SessionStyle(SessionType type) => type switch
-    {
-        SessionType.Exercise => ("music", Palette.AmberDeep, Palette.AmberSoft),
-        SessionType.Atlas => ("target", Palette.Forest, Palette.ForestSoft),
-        SessionType.Ear => ("ear", Palette.ClayInk, Palette.ClaySoft),
-        SessionType.Rhythm => ("metronome", "#8A611C", "#F3E6C8"),
-        SessionType.Caged => ("guitar", "#38533E", Palette.Sage),
-        SessionType.Transpose => ("compass", "#8A611C", "#F3E6C8"),
-        SessionType.Chord => ("chords", "#38533E", Palette.Sage),
-        SessionType.Plan => ("map", Palette.InkSoft, Palette.PaperDeep),
-        _ => ("activity", Palette.InkSoft, Palette.PaperDeep),
-    };
-
-    // ---------------------------------------------------------------- settings (volume)
-
     private Control BuildSettingsCard(AppState state)
     {
         var percent = (int)Math.Round(Math.Clamp(state.Settings.Volume, 0, 1) * 100);
-        _volumePercent = Ui.T($"{percent}%", 12, Palette.AmberInk, FontWeight.Bold, wrap: false);
+        _volumePercent = Ui.Mono($"{percent}%", 12, Palette.Ink, FontWeight.SemiBold);
 
         var slider = new Slider
         {
@@ -551,18 +382,13 @@ public sealed class ProfilePage : UserControl
         AutomationProperties.SetAutomationId(slider, "profile-volume");
         slider.ValueChanged += OnVolumeChanged;
 
-        var head = RowBetween(
-            Ui.HStack(7, new IconControl("volume", 15, Palette.AmberDeep), Ui.T("输出音量", 12, Palette.Ink, FontWeight.Bold, wrap: false)),
-            _volumePercent);
-
-        return Ui.Card(Ui.VStack(12,
-            Ui.SectionHeader("偏好设置 · SETTINGS", "声音"),
+        return Ui.Card(Ui.VStack(10,
+            Ui.T("音频输出", 15, Palette.Ink, FontWeight.SemiBold),
             Ui.Divider(),
-            Ui.VStack(6,
-                head,
-                slider,
-                Ui.T("音色由本地合成，离线可用。音量会立即应用到指板、示范与节拍器。", 10.5, Palette.Muted, lineHeight: 1.7))),
-            padding: 20, radius: 22);
+            RowBetween(Ui.T("主音量", 12, Palette.InkSoft, FontWeight.Medium, wrap: false), _volumePercent),
+            slider,
+            Ui.T("本地实时合成音频，应用于指板试听、示范与节拍器。", 11, Palette.Muted, lineHeight: 1.55)),
+            padding: 16, radius: 10);
     }
 
     private void OnVolumeChanged(object? sender, RangeBaseValueChangedEventArgs e)
@@ -574,7 +400,6 @@ public sealed class ProfilePage : UserControl
         _volumeTimer.Start();
     }
 
-    /// <summary>Writes the latest slider value once, after a short pause in dragging.</summary>
     private void FlushVolume()
     {
         _volumeTimer.Stop();
@@ -596,23 +421,20 @@ public sealed class ProfilePage : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    // ---------------------------------------------------------------- data management
-
     private Control BuildDataCard()
     {
         var actions = new StackPanel { Orientation = Orientation.Vertical, Spacing = 8 };
         actions.Children.Add(Ui.Btn("导出 JSON 备份", "primary", "download", () => _ = ExportAsync(), block: true, automationId: "profile-export"));
         actions.Children.Add(Ui.Btn("从 JSON 恢复", "secondary", "upload", () => _ = ImportAsync(), block: true, automationId: "profile-import"));
-        actions.Children.Add(Ui.Divider(4, 2));
+        actions.Children.Add(Ui.Divider(3, 1));
         if (_confirmReset) actions.Children.Add(BuildResetConfirm());
-        else actions.Children.Add(Ui.Btn("重置学习数据", "danger", "trash", RequestReset, block: true, automationId: "profile-reset"));
+        else actions.Children.Add(Ui.Btn("重置全部数据", "danger", "trash", RequestReset, block: true, automationId: "profile-reset"));
 
-        return Ui.Card(Ui.VStack(12,
-            Ui.SectionHeader("数据管理 · DATA", "你的数据，由你保管"),
-            Ui.T("所有记录只保存在这台设备上。换设备、重装或清理浏览器数据前，记得先导出一份备份。", 11, Palette.Muted, lineHeight: 1.7),
-            actions,
-            Ui.T("备份是一个 JSON 文件，包含昵称、目标、练习记录与进阶进度；不包含任何账号信息。", 10, Palette.MutedLight, lineHeight: 1.6)),
-            padding: 20, radius: 22);
+        return Ui.Card(Ui.VStack(10,
+            Ui.T("数据备份", 15, Palette.Ink, FontWeight.SemiBold),
+            Ui.T("数据保存于本机，包含昵称、目标、练习记录与进阶进度。", 11.5, Palette.Muted, lineHeight: 1.55),
+            actions),
+            padding: 16, radius: 10);
     }
 
     private Control BuildResetConfirm()
@@ -623,30 +445,20 @@ public sealed class ProfilePage : UserControl
 
         return new Border
         {
-            Background = Palette.Brush(Palette.SurfaceStrong),
-            BorderBrush = Palette.Brush("#66AD4A3B"),
+            Background = Palette.Brush(Palette.PaperSoft),
+            BorderBrush = Palette.Brush("#55C13B2E"),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(14),
-            Padding = new Thickness(12),
-            Child = Ui.VStack(8,
-                Ui.HStack(6, new IconControl("info", 13, Palette.Danger, false, 2), Ui.T("确定要清空所有练习记录吗？", 11.5, Palette.Danger, FontWeight.Bold, wrap: false)),
-                Ui.T("昵称、每日目标、练习记录与进阶进度都会回到初始状态，且无法撤销。建议先导出备份。", 10.5, Palette.Danger, lineHeight: 1.65),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(11),
+            Child = Ui.VStack(7,
+                Ui.T("确认清空全部本地练习记录？", 12, Palette.Danger, FontWeight.SemiBold),
+                Ui.T("此操作不可撤销，建议先导出备份。", 11, Palette.Muted),
                 buttons),
         };
     }
 
-    private void RequestReset()
-    {
-        RememberDraft();
-        _confirmReset = true;
-        Rebuild();
-    }
-
-    private void CancelReset()
-    {
-        _confirmReset = false;
-        Rebuild();
-    }
+    private void RequestReset() { RememberDraft(); _confirmReset = true; Rebuild(); }
+    private void CancelReset() { _confirmReset = false; Rebuild(); }
 
     private void ConfirmReset()
     {
@@ -654,7 +466,7 @@ public sealed class ProfilePage : UserControl
         _nameDraft = null;
         DiscardPendingVolume();
         _services.Store.ResetState();
-        _services.Toast("学习数据已恢复到初始状态。");
+        _services.Toast("数据已重置");
         Rebuild();
     }
 
@@ -670,11 +482,7 @@ public sealed class ProfilePage : UserControl
         {
             FlushVolume();
             var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
-            if (provider is null || !provider.CanSave)
-            {
-                _services.Toast("当前平台不支持选择保存位置，备份没有导出。", "info");
-                return;
-            }
+            if (provider is null || !provider.CanSave) { _services.Toast("当前平台不支持保存文件", "info"); return; }
 
             var file = await provider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
@@ -684,25 +492,21 @@ public sealed class ProfilePage : UserControl
                 ShowOverwritePrompt = true,
                 FileTypeChoices = [BackupFileType()],
             });
-            if (file is null) return; // The user closed the picker.
+            if (file is null) return;
 
             var json = _services.Store.ExportState();
             await using (var stream = await file.OpenWriteAsync())
             {
-                if (stream.CanSeek)
-                {
-                    stream.SetLength(0);
-                    stream.Position = 0;
-                }
+                if (stream.CanSeek) { stream.SetLength(0); stream.Position = 0; }
                 await using var writer = new StreamWriter(stream, new UTF8Encoding(false));
                 await writer.WriteAsync(json);
                 await writer.FlushAsync();
             }
-            _services.Toast("备份已导出，可以放心换设备了。");
+            _services.Toast("备份已导出");
         }
         catch
         {
-            _services.Toast("导出没有成功，请换一个保存位置再试。", "error");
+            _services.Toast("导出失败，请重试", "error");
         }
     }
 
@@ -711,11 +515,7 @@ public sealed class ProfilePage : UserControl
         try
         {
             var provider = TopLevel.GetTopLevel(this)?.StorageProvider;
-            if (provider is null || !provider.CanOpen)
-            {
-                _services.Toast("当前平台不支持选择文件，无法导入备份。", "info");
-                return;
-            }
+            if (provider is null || !provider.CanOpen) { _services.Toast("当前平台不支持选择文件", "info"); return; }
 
             var files = await provider.OpenFilePickerAsync(new FilePickerOpenOptions
             {
@@ -723,7 +523,7 @@ public sealed class ProfilePage : UserControl
                 AllowMultiple = false,
                 FileTypeFilter = [BackupFileType()],
             });
-            if (files.Count == 0 || files[0] is null) return; // The user closed the picker.
+            if (files.Count == 0 || files[0] is null) return;
 
             string text;
             await using (var stream = await files[0].OpenReadAsync())
@@ -734,65 +534,16 @@ public sealed class ProfilePage : UserControl
 
             DiscardPendingVolume();
             var (ok, error) = _services.Store.ImportState(text);
-            if (!ok)
-            {
-                _services.Toast(error ?? "导入失败，文件格式不正确。", "error");
-                return;
-            }
+            if (!ok) { _services.Toast(error ?? "文件格式无效", "error"); return; }
 
             _nameDraft = null;
             _confirmReset = false;
-            _services.Toast("已从备份恢复，欢迎回来。");
+            _services.Toast("备份已恢复");
             Rebuild();
         }
         catch
         {
-            _services.Toast("读取备份时出了问题，请确认文件是 Fretloom 导出的 JSON。", "error");
-        }
-    }
-
-    // ---------------------------------------------------------------- about
-
-    private Control BuildAboutCard()
-    {
-        var platformBadges = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6 };
-        platformBadges.Children.Add(Ui.Badge("Windows", "onDark"));
-        platformBadges.Children.Add(Ui.Badge("macOS", "onDark"));
-        platformBadges.Children.Add(Ui.Badge("Android", "onDark"));
-        platformBadges.Children.Add(Ui.Badge("Browser", "onDark"));
-
-        var github = Ui.Btn("打开 GitHub 仓库", "amber", "arrow-right", () => _ = OpenRepoAsync(), small: true, block: true, automationId: "profile-github");
-        AutomationProperties.SetName(github, "在浏览器中打开 Fretloom 的 GitHub 仓库");
-
-        return new Border
-        {
-            Background = Palette.Brush(Palette.Forest),
-            CornerRadius = new CornerRadius(22),
-            Padding = new Thickness(20),
-            Child = Ui.VStack(11,
-                Ui.Eyebrow("关于 Fretloom · ABOUT", Palette.Gold),
-                Ui.Display("把琴放在手边，把练习带在身上。", 19.5, Palette.Cream),
-                Ui.T("Avalonia 原生跨端 · Windows / macOS / Android / Browser", 11.5, Palette.Cream, FontWeight.SemiBold, lineHeight: 1.65),
-                Ui.T("桌面端是 Windows / macOS 应用；手机端可直接安装 APK。同一套练习内容与本地数据格式，换设备时用 JSON 备份迁移。", 10.5, Palette.OnDarkMuted, lineHeight: 1.75),
-                platformBadges,
-                new Border { Height = 1, Background = Palette.Brush("#2EF7F2E7"), Margin = new Thickness(0, 3, 0, 3) },
-                Ui.T($"版本 {AppVersion} · 本地优先，离线可用", 10, Palette.OnDarkMuted, wrap: true),
-                Ui.T(RepoUrl, 10, Palette.OnDarkMuted, wrap: true),
-                github),
-        };
-    }
-
-    private async Task OpenRepoAsync()
-    {
-        try
-        {
-            var launcher = TopLevel.GetTopLevel(this)?.Launcher;
-            if (launcher is not null && await launcher.LaunchUriAsync(new Uri(RepoUrl))) return;
-            _services.Toast($"仓库地址：{RepoUrl}", "info");
-        }
-        catch
-        {
-            _services.Toast("没能打开浏览器，仓库地址已写在卡片里。", "info");
+            _services.Toast("读取备份失败", "error");
         }
     }
 }

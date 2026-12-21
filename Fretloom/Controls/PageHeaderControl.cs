@@ -6,12 +6,11 @@ using Avalonia.Media;
 namespace Fretloom.Controls;
 
 /// <summary>
-/// Editorial page header with responsive type scale and actions that wrap below the
-/// title on narrow windows. Shared by every page via <see cref="Ui.PageTitle"/>.
+/// Compact studio page header: direct title, optional concise subtitle, right-aligned
+/// controls, and a subtle hairline rule separating header from workspace.
 /// </summary>
 public sealed class PageHeaderControl : UserControl
 {
-    private readonly string _title;
     private readonly Grid _layout = new();
     private readonly TextBlock _titleBlock;
     private readonly StackPanel _copy;
@@ -21,23 +20,30 @@ public sealed class PageHeaderControl : UserControl
 
     public PageHeaderControl(string eyebrow, string title, string subtitle, IEnumerable<Control> actions)
     {
-        _title = title;
-        _titleBlock = Ui.Display(title, 44, Palette.Ink, lineHeight: 1.08);
-        _copy = Ui.VStack(6,
-            Ui.Eyebrow(eyebrow),
-            _titleBlock,
-            Ui.T(subtitle, 12.5, Palette.Muted, lineHeight: 1.75, maxWidth: 720));
-        _copy.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _titleBlock = Ui.T(title, 22, Palette.Ink, FontWeight.SemiBold, lineHeight: 1.25);
+        _copy = new StackPanel { Orientation = Orientation.Vertical, Spacing = 3, HorizontalAlignment = HorizontalAlignment.Stretch };
+        _copy.Children.Add(_titleBlock);
+        if (!string.IsNullOrWhiteSpace(subtitle))
+            _copy.Children.Add(Ui.T(subtitle, 12.5, Palette.Muted, lineHeight: 1.55, maxWidth: 680));
+
         _actions = new FlowPanel
         {
             HorizontalSpacing = 8,
             VerticalSpacing = 8,
             HorizontalAlignment = HorizontalAlignment.Right,
-            VerticalAlignment = VerticalAlignment.Bottom,
+            VerticalAlignment = VerticalAlignment.Center,
         };
         foreach (var action in actions) _actions.Children.Add(action);
         _actions.IsVisible = _actions.Children.Count > 0;
-        Content = _layout;
+
+        var wrapper = new Border
+        {
+            BorderBrush = Palette.Brush(Palette.Line),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 0, 0, 14),
+            Child = _layout,
+        };
+        Content = wrapper;
         SizeChanged += (_, e) => ApplyWidth(e.NewSize.Width);
         ApplyWidth(1200);
     }
@@ -46,10 +52,10 @@ public sealed class PageHeaderControl : UserControl
     {
         if (width <= 0 || Math.Abs(width - _lastWidth) < 0.5) return;
         _lastWidth = width;
-        var stacked = width < 860;
-        var titleSize = width < 430 ? 33 : width < 600 ? 35 : width < 900 ? 38 : 44;
+        var stacked = width < 780;
+        var titleSize = width < 480 ? 20 : 22;
         _titleBlock.FontSize = titleSize;
-        _titleBlock.LineHeight = titleSize * 1.1;
+        _titleBlock.LineHeight = titleSize * 1.25;
         _titleBlock.HorizontalAlignment = HorizontalAlignment.Left;
         _titleBlock.MaxWidth = stacked || _actions.Children.Count == 0
             ? Math.Max(240, width - 2)
@@ -66,7 +72,7 @@ public sealed class PageHeaderControl : UserControl
                 _layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
                 _actions.HorizontalAlignment = HorizontalAlignment.Left;
                 _actions.VerticalAlignment = VerticalAlignment.Top;
-                _actions.Margin = new Thickness(0, 9, 0, 0);
+                _actions.Margin = new Thickness(0, 10, 0, 0);
                 Grid.SetRow(_copy, 0);
                 Grid.SetColumn(_copy, 0);
                 Grid.SetRow(_actions, 1);
@@ -78,7 +84,7 @@ public sealed class PageHeaderControl : UserControl
                 _layout.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Auto));
                 _layout.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
                 _actions.HorizontalAlignment = HorizontalAlignment.Right;
-                _actions.VerticalAlignment = VerticalAlignment.Bottom;
+                _actions.VerticalAlignment = VerticalAlignment.Center;
                 _actions.Margin = new Thickness(0);
                 Grid.SetRow(_copy, 0);
                 Grid.SetColumn(_copy, 0);
@@ -87,10 +93,6 @@ public sealed class PageHeaderControl : UserControl
             }
             _layout.Children.Add(_copy);
             _layout.Children.Add(_actions);
-        }
-        if (_title.Contains('\n'))
-        {
-            // Manual line breaks still need enough room; keep the computed size.
         }
     }
 }

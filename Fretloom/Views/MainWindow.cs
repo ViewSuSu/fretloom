@@ -10,9 +10,9 @@ public sealed class MainWindow : Window
 {
     public MainWindow(AppServices services)
     {
-        Title = "Fretloom 弦迹 · 把指板练成你的地图";
+        Title = "Fretloom 弦迹";
         Width = 1440;
-        Height = 960;
+        Height = 920;
         MinWidth = 380;
         MinHeight = 680;
         Background = Palette.Brush(Palette.Paper);

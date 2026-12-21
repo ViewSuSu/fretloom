@@ -3,7 +3,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -21,7 +20,7 @@ public sealed class PracticePage : UserControl
     private readonly Exercise _exercise;
     private readonly PracticePlayback _playback;
     private readonly PracticeConfig _config;
-    private readonly StackPanel _root = new() { Spacing = 13 };
+    private readonly StackPanel _root = new() { Spacing = 14 };
     private readonly DispatcherTimer _tempoDebounce = new() { Interval = TimeSpan.FromMilliseconds(180) };
     private TopLevel? _topLevel;
 
@@ -49,8 +48,6 @@ public sealed class PracticePage : UserControl
     private PracticeStatus _lastStatus = PracticeStatus.Idle;
     private double _lastActiveBeat = -999;
     private int _lastScrolledBar = -1;
-    private int _lastBar = -1;
-    private PracticeFinishInfo? _lastResult;
 
     public PracticePage(AppServices services, string exerciseId)
     {
@@ -120,13 +117,13 @@ public sealed class PracticePage : UserControl
         var next = pool[(Math.Max(0, poolIndex) + 1) % pool.Count];
         var isLick = !string.IsNullOrEmpty(exercise.Style);
         var backRoute = isLick ? "/licks" : "/library";
-        var backLabel = isLick ? "乐句工坊" : "练习曲库";
-        var groupLabel = isLick ? $"乐句工坊 · {exercise.Style}" : ExerciseLibrary.CategoryLabels[exercise.Category];
+        var backLabel = isLick ? "乐句库" : "练习曲库";
+        var groupLabel = isLick ? $"乐句库 · {exercise.Style}" : ExerciseLibrary.CategoryLabels[exercise.Category];
 
+        // Compact top bar
         var top = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
-        var back = Ui.Btn(backLabel, "ghost", "chevron-left", () => _services.Navigate(backRoute), small: true);
-        top.Children.Add(back);
-        var crumb = Ui.T($"{groupLabel} / {exercise.Title}", 10, Palette.Muted, FontWeight.SemiBold, wrap: false);
+        top.Children.Add(Ui.Btn(backLabel, "ghost", "chevron-left", () => _services.Navigate(backRoute), small: true));
+        var crumb = Ui.T($"{groupLabel} / {exercise.Title}", 11, Palette.Muted, FontWeight.Medium, wrap: false);
         crumb.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(crumb, 1);
         top.Children.Add(crumb);
@@ -135,73 +132,73 @@ public sealed class PracticePage : UserControl
         top.Children.Add(nextBtn);
         _root.Children.Add(top);
 
-        var titleRow = new StackPanel { Spacing = 6 };
-        var titleCopy = new StackPanel { Spacing = 6 };
-        titleCopy.Children.Add(Ui.Eyebrow($"{groupLabel} · {ExerciseLibrary.LevelLabels[exercise.Level]}"));
-        var titleLine = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
-        titleLine.Children.Add(Ui.Display(exercise.Title, 48, lineHeight: 51));
-        var subtitle = Ui.T(exercise.Subtitle, 13, Palette.Muted, FontWeight.SemiBold, wrap: false);
-        subtitle.VerticalAlignment = VerticalAlignment.Bottom;
-        subtitle.Margin = new Thickness(0, 0, 0, 7);
-        titleLine.Children.Add(subtitle);
-        titleCopy.Children.Add(titleLine);
-        titleCopy.Children.Add(Ui.T(exercise.Description, 11.5, Palette.Muted, lineHeight: 1.75, maxWidth: 730));
-        var tags = new FlowPanel { HorizontalSpacing = 6, VerticalSpacing = 6, Margin = new Thickness(0, 4, 0, 0) };
-        tags.Children.Add(Ui.Badge(ExerciseLibrary.LevelLabels[exercise.Level], "amber"));
-        tags.Children.Add(Ui.Badge(MusicTheory.ScaleLabel(exercise.RootPc, exercise.ScaleId), "outline"));
-        tags.Children.Add(Ui.Badge(MusicTheory.Tunings[exercise.Tuning].Name, "outline"));
-        tags.Children.Add(Ui.BadgeWithIcon($"{exercise.Bpm} BPM", "metronome", "outline"));
-        tags.Children.Add(Ui.BadgeWithIcon($"{exercise.Bars} 小节 · {exercise.BeatsPerBar}/4", "music", "outline"));
-        tags.Children.Add(Ui.BadgeWithIcon($"约 {exercise.DurationMin} 分钟", "clock", "outline"));
-        titleCopy.Children.Add(tags);
-        titleRow.Children.Add(titleCopy);
-        _root.Children.Add(titleRow);
+        // Clean compact exercise header
+        var titleLine = new FlowPanel { HorizontalSpacing = 10, VerticalSpacing = 4 };
+        titleLine.Children.Add(Ui.T(exercise.Title, 22, Palette.Ink, FontWeight.SemiBold, wrap: false));
+        titleLine.Children.Add(Ui.T(exercise.Subtitle, 13, Palette.Muted, FontWeight.Medium, wrap: false));
+        titleLine.Children.Add(Ui.Badge(ExerciseLibrary.LevelLabels[exercise.Level], "amber"));
+
+        var metaLine = Ui.Mono(
+            $"{MusicTheory.ScaleLabel(exercise.RootPc, exercise.ScaleId)} · {MusicTheory.Tunings[exercise.Tuning].Name} · {exercise.Bpm} BPM · {exercise.Bars} 小节 ({exercise.BeatsPerBar}/4) · 约 {exercise.DurationMin} 分钟",
+            11, Palette.Muted, FontWeight.Medium, wrap: true);
+
+        var headerBlock = new Border
+        {
+            BorderBrush = Palette.Brush(Palette.Line),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 0, 0, 14),
+            Child = Ui.VStack(5, titleLine, Ui.T(exercise.Description, 12, Palette.InkSoft, lineHeight: 1.55, maxWidth: 760), metaLine),
+        };
+        _root.Children.Add(headerBlock);
 
         if (exercise.Tuning != TuningId.Standard)
         {
             var tuning = MusicTheory.Tunings[exercise.Tuning];
             var warning = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"), ColumnSpacing = 10 };
-            warning.Children.Add(new IconControl("info", 16, Palette.AmberDeep));
-            var text = Ui.VStack(1, Ui.T($"请先把琴调成 {tuning.Name}（{tuning.English}）", 11, Palette.AmberInk, FontWeight.Bold), Ui.T(tuning.Description, 10, Palette.AmberInk, lineHeight: 1.55));
+            warning.Children.Add(new IconControl("info", 15, Palette.AmberDeep));
+            var text = Ui.VStack(1, Ui.T($"特殊调弦：{tuning.Name}（{tuning.English}）", 12, Palette.AmberInk, FontWeight.SemiBold), Ui.T(tuning.Description, 11, Palette.AmberInk, lineHeight: 1.5));
             Grid.SetColumn(text, 1);
             warning.Children.Add(text);
-            var go = Ui.Btn("去指板核对音名", "secondary", "arrow-right", () => _services.Navigate("/atlas"), small: true);
+            var go = Ui.Btn("核对调弦", "secondary", "arrow-right", () => _services.Navigate("/atlas"), small: true);
             Grid.SetColumn(go, 2);
             go.VerticalAlignment = VerticalAlignment.Center;
             warning.Children.Add(go);
-            _root.Children.Add(new Border { Background = Palette.Brush(Palette.AmberSoft), BorderBrush = Palette.Brush("#40C56D2F"), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16), Padding = new Thickness(12), Child = warning });
+            _root.Children.Add(new Border
+            {
+                Background = Palette.Brush(Palette.AmberSoft),
+                BorderBrush = Palette.Brush("#40C85A32"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(12, 10),
+                Child = warning,
+            });
         }
 
-        // Main tab card.
+        // Main TAB card
         _tabView = new TabViewControl { Exercise = exercise, CurrentBeat = 0, ShowPlayhead = false };
         _tabScroll = new ScrollViewer { Content = _tabView, HorizontalScrollBarVisibility = ScrollBarVisibility.Auto, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled };
         var tabHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10, Margin = new Thickness(14, 10, 14, 6) };
-        var headLeft = new FlowPanel { HorizontalSpacing = 7, VerticalSpacing = 4 };
-        headLeft.Children.Add(Ui.T("TAB · 六线谱", 9.5, Palette.InkSoft, FontWeight.Bold, wrap: false, letterSpacing: 1.1));
-        headLeft.Children.Add(Ui.Badge($"{exercise.BeatsPerBar}/4", "outline"));
-        tabHead.Children.Add(headLeft);
-        var legend = Ui.T("1 弦在上 · 数字 = 品位 · 0 = 空弦 · 〈12〉= 泛音", 9, Palette.Muted, wrap: false);
+        tabHead.Children.Add(Ui.HStack(8, Ui.T("六线谱", 12, Palette.Ink, FontWeight.SemiBold, wrap: false), Ui.Mono($"{exercise.BeatsPerBar}/4", 10.5, Palette.Muted, FontWeight.SemiBold)));
+        var legend = Ui.T("1 弦在上 · 0 = 空弦 · 〈12〉= 泛音", 10, Palette.MutedLight, wrap: false);
         legend.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(legend, 1);
         tabHead.Children.Add(legend);
-        var tabFoot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(14, 7, 14, 9) };
+
+        var tabFoot = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8, Margin = new Thickness(14, 8, 14, 9) };
         var liveDot = new Border { Width = 6, Height = 6, CornerRadius = new CornerRadius(3), Background = Palette.Brush(Palette.Amber), VerticalAlignment = VerticalAlignment.Center };
-        var footLeft = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        footLeft.Children.Add(liveDot);
-        var footState = Ui.T("按空格或播放键开始", 10, Palette.Muted, wrap: false);
-        _tabFootState = footState;
-        footLeft.Children.Add(footState);
-        tabFoot.Children.Add(footLeft);
-        _footChordText = Ui.T("当前和弦 —", 10, Palette.Muted, FontWeight.SemiBold, wrap: false);
+        _tabFootState = Ui.T("按空格或播放键开始", 11, Palette.Muted, wrap: false);
+        tabFoot.Children.Add(Ui.HStack(6, liveDot, _tabFootState));
+        _footChordText = Ui.Mono("当前和弦 —", 11, Palette.InkSoft, FontWeight.SemiBold);
         Grid.SetColumn(_footChordText, 1);
         _footChordText.VerticalAlignment = VerticalAlignment.Center;
         tabFoot.Children.Add(_footChordText);
+
         var tabCard = new Border
         {
             Background = Palette.Brush(Palette.Surface),
             BorderBrush = Palette.Brush(Palette.Line),
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(22),
+            CornerRadius = new CornerRadius(10),
             ClipToBounds = true,
             Child = Ui.VStack(0, tabHead, _tabScroll, Ui.Divider(0, 0), tabFoot),
         };
@@ -213,99 +210,117 @@ public sealed class PracticePage : UserControl
         main.Children.Add(_resultHost);
         main.Children.Add(_transportHost);
 
-        // Aside: spotlight + guide + progress.
+        // Aside: fingerboard position + steps + history
         _focusBoard = new FocusFretboardControl { Exercise = exercise, ActiveNotes = Array.Empty<ExerciseNote>() };
         _nowNotesHost = new ContentControl { Content = BuildNowNotes(Array.Empty<ExerciseNote>()) };
-        _spotlightBpmText = Ui.T($"{_exercise.Bpm} BPM", 10.5, Palette.Ink, FontWeight.Bold, wrap: false);
-        _spotlightChordText = Ui.T("—", 10.5, Palette.Ink, FontWeight.Bold, wrap: false);
+        _spotlightBpmText = Ui.Mono($"{_exercise.Bpm} BPM", 12, Palette.Ink, FontWeight.Bold);
+        _spotlightChordText = Ui.Mono("—", 12, Palette.Ink, FontWeight.Bold);
         _spotlightMetaChord = _spotlightChordText;
         _spotlightMetaBpm = _spotlightBpmText;
+
         var spotlightHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-        spotlightHead.Children.Add(Ui.VStack(3, Ui.Eyebrow("Right Here"), Ui.Display("此刻，手指放这里", 21, lineHeight: 25)));
-        var barChip = Ui.Badge("第 1 小节", "amber");
+        spotlightHead.Children.Add(Ui.T("指板位置", 14, Palette.Ink, FontWeight.SemiBold, wrap: false));
+        var barChip = Ui.Badge("第 1 小节", "outline");
         Grid.SetColumn(barChip, 1);
-        barChip.VerticalAlignment = VerticalAlignment.Top;
         spotlightHead.Children.Add(barChip);
-        var meta = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 6, Margin = new Thickness(0, 10, 0, 0) };
-        var metaChord = MetaCell("当前和弦", _spotlightMetaChord);
-        var metaBpm = MetaCell("当前速度", _spotlightMetaBpm);
-        var metaMeter = MetaCell("拍号", Ui.T($"{exercise.BeatsPerBar}/4", 10.5, Palette.Ink, FontWeight.Bold, wrap: false));
+
+        var meta = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 8, Margin = new Thickness(0, 6, 0, 0) };
+        var metaChord = MetaCell("和弦", _spotlightMetaChord);
+        var metaBpm = MetaCell("速度", _spotlightMetaBpm);
+        var metaMeter = MetaCell("拍号", Ui.Mono($"{exercise.BeatsPerBar}/4", 12, Palette.Ink, FontWeight.Bold));
         Grid.SetColumn(metaChord, 0);
         Grid.SetColumn(metaBpm, 1);
         Grid.SetColumn(metaMeter, 2);
         meta.Children.Add(metaChord);
         meta.Children.Add(metaBpm);
         meta.Children.Add(metaMeter);
-        var spotlight = Ui.Card(Ui.VStack(9, spotlightHead, _focusBoard, _nowNotesHost, meta), padding: 15, radius: 22);
 
-        var guide = BuildGuideCard();
-        _progressHost.Content = BuildProgressCard();
+        var spotlight = Ui.Card(Ui.VStack(8, spotlightHead, _focusBoard, _nowNotesHost, Ui.Divider(2, 0), meta), padding: 14, radius: 10);
+
         var aside = new StackPanel { Spacing = 12 };
         aside.Children.Add(spotlight);
-        aside.Children.Add(guide);
+        aside.Children.Add(BuildGuideCard());
+        _progressHost.Content = BuildProgressCard();
         aside.Children.Add(_progressHost);
 
-        _root.Children.Add(new SplitLayout { SideWidth = 318, Gap = 16, Breakpoint = 1000, Children = { main, aside } });
+        _root.Children.Add(new SplitLayout { SideWidth = 324, Gap = 16, Breakpoint = 980, Children = { main, aside } });
         _buildingPage = false;
     }
 
     private static Control MetaCell(string label, Control value) =>
-        Ui.VStack(2, Ui.T(label, 8, Palette.MutedLight, FontWeight.Bold, wrap: false, letterSpacing: 0.5), value);
+        Ui.VStack(2, Ui.T(label, 10, Palette.MutedLight, FontWeight.Medium, wrap: false), value);
 
     private Control BuildGuideCard()
     {
-        var steps = new StackPanel { Spacing = 6 };
+        var steps = new StackPanel { Spacing = 7 };
         for (var index = 0; index < _exercise.Steps.Length; index += 1)
         {
-            var number = Ui.T($"0{index + 1}", 9.5, Palette.AmberDeep, FontWeight.SemiBold, display: true, wrap: false);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("22,*"), ColumnSpacing = 6 };
+            var number = Ui.Mono($"0{index + 1}", 10.5, Palette.AmberDeep, FontWeight.Bold);
             number.VerticalAlignment = VerticalAlignment.Top;
-            steps.Children.Add(Ui.HStack(7, number, Ui.T(_exercise.Steps[index], 10.5, Palette.InkSoft, lineHeight: 1.6)));
+            number.Margin = new Thickness(0, 2, 0, 0);
+            var body = Ui.T(_exercise.Steps[index], 11.5, Palette.InkSoft, lineHeight: 1.55);
+            Grid.SetColumn(body, 1);
+            row.Children.Add(number);
+            row.Children.Add(body);
+            steps.Children.Add(row);
         }
-        return Ui.Card(Ui.VStack(10,
-            Ui.Display("三步练会", 20, lineHeight: 24),
-            steps), padding: 17, radius: 22);
+        return Ui.Card(Ui.VStack(9, Ui.T("练习步骤", 14, Palette.Ink, FontWeight.SemiBold, wrap: false), steps), padding: 14, radius: 10);
     }
 
     private Control BuildProgressCard()
     {
         var progress = _services.State.ExerciseProgress.GetValueOrDefault(_exercise.Id);
-        var content = new StackPanel { Spacing = 9 };
-        content.Children.Add(Ui.VStack(3, Ui.Eyebrow("Your Progress"), Ui.Display("你的练习记录", 21, lineHeight: 25)));
+        var content = new StackPanel { Spacing = 8 };
+        content.Children.Add(Ui.T("练习记录", 14, Palette.Ink, FontWeight.SemiBold, wrap: false));
         if (progress is null)
         {
-            content.Children.Add(Ui.T("还没有记录。完整弹完一遍，或点「完成并记录」，这里就会留下你的最佳速度。", 10.5, Palette.Muted, lineHeight: 1.65));
+            content.Children.Add(Ui.T("暂无记录。完整弹完一遍或点击完成按钮即可记录。", 11.5, Palette.Muted, lineHeight: 1.55));
         }
         else
         {
-            var stats = new AdaptiveGrid { MinItemWidth = 86, MaxColumns = 3, ColumnSpacing = 6, RowSpacing = 6 };
+            var stats = new AdaptiveGrid { MinItemWidth = 84, MaxColumns = 3, ColumnSpacing = 6, RowSpacing = 6 };
             stats.Children.Add(ProgressStat("完成次数", progress.Completions.ToString()));
-            stats.Children.Add(ProgressStat("最佳速度", $"{progress.BestBpm} BPM"));
-            stats.Children.Add(ProgressStat("最近练习", DateTime.TryParse(progress.LastPracticedAt, out var date) ? $"{date.Month}/{date.Day}" : "—"));
+            stats.Children.Add(ProgressStat("最佳速度", $"{progress.BestBpm}"));
+            stats.Children.Add(ProgressStat("最近", DateTime.TryParse(progress.LastPracticedAt, out var date) ? $"{date.Month}/{date.Day}" : "—"));
             content.Children.Add(stats);
         }
-        return Ui.Card(content, padding: 16, radius: 22);
+        return Ui.Card(content, padding: 14, radius: 10);
     }
 
     private static Control ProgressStat(string label, string value) =>
-        Ui.Card(Ui.VStack(2, Ui.T(label, 8, Palette.Muted, FontWeight.Bold, wrap: false), Ui.Display(value, 16, lineHeight: 19)), padding: 8, radius: 11, background: Palette.SurfaceStrong);
+        Ui.Card(Ui.VStack(2, Ui.T(label, 10, Palette.Muted, FontWeight.Medium, wrap: false), Ui.Mono(value, 14.5, Palette.Ink, FontWeight.Bold)), padding: 8, radius: 7, background: Palette.PaperSoft);
 
     private Control BuildNowNotes(IReadOnlyList<ExerciseNote> activeNotes)
     {
         if (_playback.Snapshot.Status == PracticeStatus.CountIn)
-            return Ui.T("预备拍中，听清节拍再落指。", 10.5, Palette.Muted, lineHeight: 1.6);
+            return Ui.T("预备拍进行中…", 11.5, Palette.Muted);
         if (activeNotes.Count == 0)
-            return Ui.T("按下播放，这里会亮起当前音符的位置。", 10.5, Palette.Muted, lineHeight: 1.6);
+            return Ui.T("播放时实时高亮当前音符与指法。", 11.5, Palette.Muted);
         var flow = new FlowPanel { HorizontalSpacing = 7, VerticalSpacing = 7 };
         foreach (var note in activeNotes)
         {
-            var fretCircle = new Border
+            var fretBadge = new Border
             {
-                Width = 29, Height = 29, CornerRadius = new CornerRadius(15), Background = Palette.Brush(Palette.Amber),
-                Child = Ui.T(note.Fret.ToString(), 14, Palette.Forest, FontWeight.Medium, display: true, wrap: false),
+                Width = 26,
+                Height = 26,
+                CornerRadius = new CornerRadius(6),
+                Background = Palette.Brush(Palette.Amber),
+                Child = Ui.Mono(note.Fret.ToString(), 12.5, Palette.White, FontWeight.Bold, alignment: TextAlignment.Center),
                 VerticalAlignment = VerticalAlignment.Center,
             };
-            var copy = Ui.VStack(0, Ui.T($"{note.String} 弦 · {(note.Fret == 0 ? "空弦" : $"{note.Fret} 品")}", 10, Palette.Ink, FontWeight.Bold, wrap: false), Ui.T(NoteHint(note) ?? "按谱面节奏拨响", 8.5, Palette.Muted, wrap: false));
-            var card = new Border { Background = Palette.Brush(Palette.SurfaceStrong), BorderBrush = Palette.Brush(Palette.Line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(5, 5, 10, 5), Child = Ui.HStack(7, fretCircle, copy) };
+            var copy = Ui.VStack(0,
+                Ui.T($"{note.String} 弦 · {(note.Fret == 0 ? "空弦" : $"{note.Fret} 品")}", 11.5, Palette.Ink, FontWeight.SemiBold, wrap: false),
+                Ui.T(NoteHint(note) ?? "按谱面拨响", 10, Palette.Muted, wrap: false));
+            var card = new Border
+            {
+                Background = Palette.Brush(Palette.PaperSoft),
+                BorderBrush = Palette.Brush(Palette.Line),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(6, 5, 10, 5),
+                Child = Ui.HStack(8, fretBadge, copy),
+            };
             flow.Children.Add(card);
         }
         return flow;
@@ -332,45 +347,54 @@ public sealed class PracticePage : UserControl
         _buildingTransport = true;
         var config = _config;
         var status = _playback.Snapshot.Status;
+
         var top = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 7 };
         top.Children.Add(Ui.Btn("听示范", config.Mode == "guide" ? "primary" : "secondary", "volume", () => { _config.Mode = "guide"; _playback.SetConfig(_config); RefreshTransport(); }, small: true, automationId: "practice-mode-guide"));
         top.Children.Add(Ui.Btn("跟弹", config.Mode == "follow" ? "primary" : "secondary", "guitar", () => { _config.Mode = "follow"; _playback.SetConfig(_config); RefreshTransport(); }, small: true, automationId: "practice-mode-follow"));
         top.Children.Add(Toggle("预备拍", config.CountIn, value => { _config.CountIn = value; _playback.SetConfig(_config); RefreshTransport(); }, "practice-countin"));
         top.Children.Add(Toggle("节拍器", config.Mode == "follow" || config.Metronome, value => { _config.Metronome = value; _playback.SetConfig(_config); RefreshTransport(); }, "practice-metronome", config.Mode == "follow"));
         top.Children.Add(Toggle("伴奏", config.Backing, value => { _config.Backing = value; _playback.SetConfig(_config); RefreshTransport(); }, "practice-backing", _exercise.Chords is not { Count: > 0 }));
-        var modeNote = Ui.T(config.Mode == "guide" ? "听示范：吉他音色会完整弹出每个音，跟着高亮的位置一起弹。" : "跟弹：只保留节拍与伴奏，轮到你演奏。建议先听一遍示范，再切到这里。", 9.5, Palette.Muted, lineHeight: 1.55);
 
-        _stateText = Ui.T("准备开始", 9, Palette.AmberDeep, FontWeight.Bold, wrap: false, letterSpacing: 0.7);
-        _positionText = Ui.Display("第 1 小节 · 第 1 拍", 20, lineHeight: 24);
-        _subText = Ui.T("听示范 · 72 BPM · 0:00", 9.5, Palette.Muted, FontWeight.SemiBold, wrap: false);
-        var posCopy = Ui.VStack(1, _stateText, _positionText, _subText);
+        _stateText = Ui.T("就绪", 10.5, Palette.AmberDeep, FontWeight.SemiBold, wrap: false);
+        _positionText = Ui.Mono("第 1 小节 · 第 1 拍", 17, Palette.Ink, FontWeight.Bold);
+        _subText = Ui.Mono("听示范 · 72 BPM · 0:00", 11, Palette.Muted, FontWeight.Medium);
+        var posCopy = Ui.VStack(2, _stateText, _positionText, _subText);
+
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 7, VerticalAlignment = VerticalAlignment.Center };
-        buttons.Children.Add(Ui.IconBtn("rotate", HandleRestart, "回到开头", "secondary", 37, automationId: "practice-restart"));
+        buttons.Children.Add(Ui.IconBtn("rotate", HandleRestart, "回到开头", "secondary", 36, automationId: "practice-restart"));
         var playButton = new Button
         {
-            Width = 56, Height = 56, MinHeight = 56, Padding = new Thickness(0), CornerRadius = new CornerRadius(28),
-            Background = Palette.Brush(Palette.Amber), BorderThickness = new Thickness(0),
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center,
-            Content = new IconControl(status is PracticeStatus.Playing or PracticeStatus.CountIn ? "pause" : "play", 25, Palette.Forest, true),
+            Width = 48,
+            Height = 44,
+            MinHeight = 44,
+            Padding = new Thickness(0),
+            CornerRadius = new CornerRadius(8),
+            Background = Palette.Brush(Palette.Amber),
+            BorderThickness = new Thickness(0),
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Content = new IconControl(status is PracticeStatus.Playing or PracticeStatus.CountIn ? "pause" : "play", 20, Palette.White, true),
             Cursor = new Cursor(StandardCursorType.Hand),
         };
         AutomationProperties.SetName(playButton, status is PracticeStatus.Playing or PracticeStatus.CountIn ? "暂停" : "开始跟练");
         AutomationProperties.SetAutomationId(playButton, "practice-play");
         playButton.Click += (_, _) => _playback.Toggle();
-        playButton.PointerEntered += (_, _) => playButton.Background = Palette.Brush("#F0A15D");
+        playButton.PointerEntered += (_, _) => playButton.Background = Palette.Brush(Palette.AmberDeep);
         playButton.PointerExited += (_, _) => playButton.Background = Palette.Brush(Palette.Amber);
         buttons.Children.Add(playButton);
-        buttons.Children.Add(Ui.IconBtn("check", HandleComplete, "完成并记录本次练习", "secondary", 37, status is PracticeStatus.Idle or PracticeStatus.Finished, "practice-complete"));
-        var coreTop = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 10 };
+        buttons.Children.Add(Ui.IconBtn("check", HandleComplete, "完成并记录本次练习", "secondary", 36, status is PracticeStatus.Idle or PracticeStatus.Finished, "practice-complete"));
+
+        var coreTop = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 };
         coreTop.Children.Add(posCopy);
         Grid.SetColumn(buttons, 1);
         coreTop.Children.Add(buttons);
 
-        _bpmText = Ui.T($"{Math.Round(_config.Tempo * _config.Speed)} BPM", 9.5, Palette.Muted, FontWeight.Bold, wrap: false);
+        _bpmText = Ui.Mono($"{Math.Round(_config.Tempo * _config.Speed)} BPM", 11.5, Palette.Ink, FontWeight.Bold);
         var tempoHead = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        tempoHead.Children.Add(Ui.T("速度", 9, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 0.6));
+        tempoHead.Children.Add(Ui.T("速度", 11, Palette.Muted, FontWeight.SemiBold, wrap: false));
         Grid.SetColumn(_bpmText, 1);
         tempoHead.Children.Add(_bpmText);
+
         _tempoSlider = new Slider { Minimum = 40, Maximum = 140, TickFrequency = 1, Value = _tempoDraft, Height = 24, Margin = new Thickness(0, 2, 0, 2) };
         AutomationProperties.SetAutomationId(_tempoSlider, "practice-tempo");
         AutomationProperties.SetName(_tempoSlider, "基础速度 BPM");
@@ -389,7 +413,8 @@ public sealed class PracticePage : UserControl
         var plus = Ui.IconBtn("plus", () => NudgeTempo(2), "提高 2 BPM", "secondary", 26, automationId: "practice-tempo-up");
         Grid.SetColumn(plus, 2);
         tempoRow.Children.Add(plus);
-        var speeds = new FlowPanel { HorizontalSpacing = 4, VerticalSpacing = 4, Margin = new Thickness(0, 4, 0, 0) };
+
+        var speeds = new FlowPanel { HorizontalSpacing = 5, VerticalSpacing = 5, Margin = new Thickness(0, 4, 0, 0) };
         foreach (var speed in new[] { 0.5, 0.65, 0.75, 0.9, 1.0 })
         {
             var captured = speed;
@@ -408,7 +433,7 @@ public sealed class PracticePage : UserControl
         if (config.Loop)
         {
             var starts = Enumerable.Range(1, _exercise.Bars).Select(bar => $"第 {bar} 小节").ToList();
-            var startCombo = new ComboBox { ItemsSource = starts, SelectedIndex = config.LoopStartBar - 1, MinHeight = 32, FontSize = 10.5, Width = 102 };
+            var startCombo = new ComboBox { ItemsSource = starts, SelectedIndex = config.LoopStartBar - 1, MinHeight = 30, FontSize = 11, Width = 100 };
             AutomationProperties.SetAutomationId(startCombo, "practice-loop-start");
             startCombo.SelectionChanged += (_, _) =>
             {
@@ -418,10 +443,10 @@ public sealed class PracticePage : UserControl
                 _playback.SetConfig(_config);
                 RefreshTransport();
             };
-            loopRow.Children.Add(Ui.T("从", 9.5, Palette.Muted, wrap: false));
+            loopRow.Children.Add(Ui.T("从", 11, Palette.Muted, wrap: false));
             loopRow.Children.Add(startCombo);
             var ends = Enumerable.Range(config.LoopStartBar, _exercise.Bars - config.LoopStartBar + 1).Select(bar => $"第 {bar} 小节").ToList();
-            var endCombo = new ComboBox { ItemsSource = ends, SelectedIndex = Math.Clamp(config.LoopEndBar - config.LoopStartBar, 0, ends.Count - 1), MinHeight = 32, FontSize = 10.5, Width = 102 };
+            var endCombo = new ComboBox { ItemsSource = ends, SelectedIndex = Math.Clamp(config.LoopEndBar - config.LoopStartBar, 0, ends.Count - 1), MinHeight = 30, FontSize = 11, Width = 100 };
             AutomationProperties.SetAutomationId(endCombo, "practice-loop-end");
             endCombo.SelectionChanged += (_, _) =>
             {
@@ -430,23 +455,21 @@ public sealed class PracticePage : UserControl
                 _playback.SetConfig(_config);
                 RefreshTransport();
             };
-            loopRow.Children.Add(Ui.T("到", 9.5, Palette.Muted, wrap: false));
+            loopRow.Children.Add(Ui.T("到", 11, Palette.Muted, wrap: false));
             loopRow.Children.Add(endCombo);
         }
-        else
-        {
-            loopRow.Children.Add(Ui.T("开启后可反复打磨一小段", 9, Palette.MutedLight, wrap: false));
-        }
-        loopRow.Children.Add(Ui.HStack(4, new Border { Background = Palette.Brush(Palette.SurfaceStrong), BorderBrush = Palette.Brush(Palette.LineStrong), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(5), Padding = new Thickness(5, 1), Child = Ui.T("Space", 8, Palette.Muted, FontWeight.Bold, wrap: false) }, Ui.T("播放 / 暂停", 8.5, Palette.MutedLight, wrap: false)));
+        loopRow.Children.Add(Ui.HStack(4,
+            new Border { Background = Palette.Brush(Palette.PaperSoft), BorderBrush = Palette.Brush(Palette.LineStrong), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(4), Padding = new Thickness(5, 1), Child = Ui.Mono("Space", 9.5, Palette.Muted, FontWeight.SemiBold) },
+            Ui.T("播放 / 暂停", 10.5, Palette.MutedLight, wrap: false)));
 
-        var content = Ui.VStack(8, top, modeNote, Ui.Divider(1, 1), coreTop, tempoPanel, Ui.Divider(1, 0), loopRow);
+        var content = Ui.VStack(10, top, Ui.Divider(0, 0), coreTop, tempoPanel, Ui.Divider(0, 0), loopRow);
         _buildingTransport = false;
-        return Ui.Card(content, padding: 14, radius: 22);
+        return Ui.Card(content, padding: 15, radius: 10);
     }
 
     private static Control Toggle(string label, bool isChecked, Action<bool> changed, string automationId, bool disabled = false)
     {
-        var check = new CheckBox { Content = Ui.T(label, 10.5, disabled ? Palette.MutedLight : Palette.InkSoft, FontWeight.SemiBold), IsChecked = isChecked, IsEnabled = !disabled, Margin = new Thickness(0) };
+        var check = new CheckBox { Content = Ui.T(label, 11.5, disabled ? Palette.MutedLight : Palette.InkSoft, FontWeight.Medium), IsChecked = isChecked, IsEnabled = !disabled, Margin = new Thickness(0) };
         AutomationProperties.SetAutomationId(check, automationId);
         check.IsCheckedChanged += (_, _) => changed(check.IsChecked == true);
         return check;
@@ -489,7 +512,7 @@ public sealed class PracticePage : UserControl
         if (_playback.Snapshot.Status is PracticeStatus.Idle or PracticeStatus.Finished) return;
         if (_playback.Snapshot.ElapsedSec < 2)
         {
-            _services.Toast("再多弹几秒，等手感来了再记录。", "info");
+            _services.Toast("播放满 2 秒后可记录本次练习。", "info");
             return;
         }
         _playback.Complete();
@@ -506,9 +529,8 @@ public sealed class PracticePage : UserControl
 
     private void OnPlaybackFinished(PracticeFinishInfo info)
     {
-        _lastResult = info;
         _services.Store.RecordExercise(_exercise.Id, info.ElapsedSec, info.Bpm, info.Mode);
-        _services.Toast($"练习已记录 · {Math.Max(1, (int)Math.Round(info.ElapsedSec / 60))} 分钟 · {info.Bpm} BPM");
+        _services.Toast($"已记录 · {Math.Max(1, (int)Math.Round(info.ElapsedSec / 60))} 分钟 · {info.Bpm} BPM");
         _resultHost.Content = BuildResultCard(info);
         _resultHost.IsVisible = true;
         _progressHost.Content = BuildProgressCard();
@@ -516,22 +538,21 @@ public sealed class PracticePage : UserControl
 
     private Control BuildResultCard(PracticeFinishInfo info)
     {
-        var icon = new Border { Width = 44, Height = 44, CornerRadius = new CornerRadius(22), Background = Palette.Brush(Palette.Success), Child = new IconControl("check", 22, Palette.Cream, false, 2.6), HorizontalAlignment = HorizontalAlignment.Center };
-        var stats = new AdaptiveGrid { MinItemWidth = 95, MaxColumns = 3, ColumnSpacing = 7, RowSpacing = 7 };
-        stats.Children.Add(ProgressStat("练习时长", MusicTheory.FormatTime(info.ElapsedSec)));
+        var stats = new AdaptiveGrid { MinItemWidth = 95, MaxColumns = 3, ColumnSpacing = 8, RowSpacing = 8 };
+        stats.Children.Add(ProgressStat("时长", MusicTheory.FormatTime(info.ElapsedSec)));
         stats.Children.Add(ProgressStat("有效速度", $"{info.Bpm} BPM"));
         stats.Children.Add(ProgressStat("模式", info.Mode == "follow" ? "跟弹" : "听示范"));
-        var actions = new FlowPanel { HorizontalSpacing = 7, VerticalSpacing = 7, HorizontalAlignment = HorizontalAlignment.Center };
-        actions.Children.Add(Ui.Btn("再练一遍", "primary", "rotate", () => { _resultHost.IsVisible = false; _ = _playback.PlayAsync(); }, automationId: "practice-replay"));
-        actions.Children.Add(Ui.Btn("留在本页", "secondary", null, () => { _resultHost.IsVisible = false; }));
-        actions.Children.Add(Ui.Btn("回到今日", "ghost", "arrow-right", () => _services.Navigate("/")));
-        var content = Ui.VStack(8,
-            icon,
-            Ui.T("Session Complete", 9, Palette.Muted, FontWeight.Bold, wrap: false, letterSpacing: 1.2, alignment: TextAlignment.Center),
-            Ui.Display("这一遍，弹得不错。", 28, lineHeight: 33, alignment: TextAlignment.Center),
-            Ui.T($"《{_exercise.Title}》· {_exercise.Subtitle} · 已计入今日练习。", 10.5, Palette.Muted, wrap: true, alignment: TextAlignment.Center),
-            stats, actions);
-        return Ui.Card(content, padding: 17, radius: 22, background: Palette.SurfaceStrong, border: Palette.LineStrong);
+
+        var actions = new FlowPanel { HorizontalSpacing = 8, VerticalSpacing = 8 };
+        actions.Children.Add(Ui.Btn("再练一遍", "primary", "rotate", () => { _resultHost.IsVisible = false; _ = _playback.PlayAsync(); }, small: true, automationId: "practice-replay"));
+        actions.Children.Add(Ui.Btn("留在本页", "secondary", null, () => { _resultHost.IsVisible = false; }, small: true));
+        actions.Children.Add(Ui.Btn("返回今日练习", "ghost", "arrow-right", () => _services.Navigate("/"), small: true));
+
+        var head = Ui.HStack(8,
+            new Border { Width = 24, Height = 24, CornerRadius = new CornerRadius(6), Background = Palette.Brush(Palette.Success), Child = new IconControl("check", 13, Palette.White, false, 2.5) },
+            Ui.T($"已完成《{_exercise.Title}》并记入今日统计", 14, Palette.Ink, FontWeight.SemiBold));
+
+        return Ui.Card(Ui.VStack(10, head, stats, actions), padding: 16, radius: 10, background: Palette.Surface, border: Palette.Success);
     }
 
     private void ApplySnapshot(PracticeSnapshot snapshot, bool force)
@@ -563,44 +584,42 @@ public sealed class PracticePage : UserControl
         var safeBeat = Math.Clamp(snapshot.Beat, 0, totalBeats);
         var barInfo = MusicTheory.BeatToBarBeat(safeBeat, _exercise.BeatsPerBar);
         var bar = barInfo.Bar;
-        _lastBar = bar;
+
         if (_stateText is not null)
         {
             _stateText.Text = status switch
             {
                 PracticeStatus.CountIn => "预备拍",
-                PracticeStatus.Playing => "正在跟练",
+                PracticeStatus.Playing => "播放中",
                 PracticeStatus.Paused => "已暂停",
-                PracticeStatus.Finished => "练习完成",
-                _ => "准备开始",
+                PracticeStatus.Finished => "已完成",
+                _ => "就绪",
             };
         }
         if (_positionText is not null)
         {
             _positionText.Text = status switch
             {
-                PracticeStatus.CountIn => "听清拍子，准备落指",
-                PracticeStatus.Finished => "这一遍，完成。",
+                PracticeStatus.CountIn => "预备拍",
+                PracticeStatus.Finished => "演奏完成",
                 _ => $"第 {bar} 小节 · 第 {(int)Math.Floor(barInfo.BeatInBar + 0.0001) + 1} 拍",
             };
         }
         if (_subText is not null)
-        {
             _subText.Text = $"{(_config.Mode == "guide" ? "听示范" : "跟弹")} · {_playback.EffectiveBpm} BPM · {MusicTheory.FormatTime(snapshot.ElapsedSec)}";
-        }
         if (_spotlightBpmText is not null) _spotlightBpmText.Text = $"{_playback.EffectiveBpm} BPM";
         var chordBeat = snapshot.Beat < 0 ? (_config.Loop ? (_config.LoopStartBar - 1) * _exercise.BeatsPerBar : 0) : snapshot.Beat;
         var chord = (_exercise.Chords ?? new List<BackingChord>()).Where(item => item.Beat <= chordBeat + 0.0005).LastOrDefault() ?? _exercise.Chords?.FirstOrDefault();
         if (_spotlightMetaChord is not null) _spotlightMetaChord.Text = chord?.Name ?? "—";
-        if (_footChordText is not null) _footChordText.Text = $"当前和弦 {chord?.Name ?? "—"}";
+        if (_footChordText is not null) _footChordText.Text = $"和弦：{chord?.Name ?? "—"}";
         if (_tabFootState is not null)
         {
             _tabFootState.Text = status switch
             {
-                PracticeStatus.CountIn => "预备拍中，马上开始",
-                PracticeStatus.Playing => $"正在演奏 · 第 {bar} 小节",
+                PracticeStatus.CountIn => "预备拍中",
+                PracticeStatus.Playing => $"播放中 · 第 {bar} 小节",
                 PracticeStatus.Paused => $"已暂停 · 第 {bar} 小节",
-                PracticeStatus.Finished => "这一遍完成，记得听回放、找细节",
+                PracticeStatus.Finished => "本次演奏已完成",
                 _ => "按空格或播放键开始",
             };
         }
@@ -613,7 +632,7 @@ public sealed class PracticePage : UserControl
             }
             catch
             {
-                // Auto-scroll is a convenience; ignore if the scroll viewer is not laid out yet.
+                // Ignore if not yet laid out.
             }
         }
     }

@@ -5,9 +5,9 @@
 
 [![CI](https://github.com/ViewSuSu/fretloom/actions/workflows/ci.yml/badge.svg)](https://github.com/ViewSuSu/fretloom/actions/workflows/ci.yml)
 [![Release all platforms](https://github.com/ViewSuSu/fretloom/actions/workflows/release.yml/badge.svg)](https://github.com/ViewSuSu/fretloom/actions/workflows/release.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-183B2D.svg)](LICENSE)
-[![Avalonia 12](https://img.shields.io/badge/Avalonia-12-183B2D.svg)](https://avaloniaui.net/)
-[![.NET 10](https://img.shields.io/badge/.NET-10-183B2D.svg)](https://dotnet.microsoft.com/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-1E1D1B.svg)](LICENSE)
+[![Avalonia 12](https://img.shields.io/badge/Avalonia-12-1E1D1B.svg)](https://avaloniaui.net/)
+[![.NET 10](https://img.shields.io/badge/.NET-10-1E1D1B.svg)](https://dotnet.microsoft.com/)
 
 **官网 / 下载页**：[viewsusu.github.io/fretloom](https://viewsusu.github.io/fretloom/) · **最新版本**：[Releases](https://github.com/ViewSuSu/fretloom/releases/latest) · **竞品调研**：[docs/research.md](docs/research.md)
 
