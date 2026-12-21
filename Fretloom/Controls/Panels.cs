@@ -83,13 +83,14 @@ public sealed class AdaptiveGrid : Panel
     public double RowSpacing { get; set; } = 16;
     public int MaxColumns { get; set; } = 4;
 
-    private (int Columns, double ItemWidth) Metrics(double availableWidth)
+    private (int Columns, double ItemWidth) Metrics(double availableWidth, int itemCount)
     {
         var width = double.IsInfinity(availableWidth) ? 1100 : availableWidth;
         var columns = Math.Clamp(
             (int)Math.Floor((width + ColumnSpacing) / (MinItemWidth + ColumnSpacing)),
             1,
             Math.Max(1, MaxColumns));
+        if (itemCount == 4 && columns == 3) columns = 2;
         var itemWidth = (width - (columns - 1) * ColumnSpacing) / columns;
         return (columns, Math.Max(0, itemWidth));
     }
@@ -98,7 +99,7 @@ public sealed class AdaptiveGrid : Panel
     {
         var visible = Children.Where(child => child.IsVisible).ToList();
         if (visible.Count == 0) return new Size(0, 0);
-        var (columns, itemWidth) = Metrics(availableSize.Width);
+        var (columns, itemWidth) = Metrics(availableSize.Width, visible.Count);
         var rowHeights = new List<double>();
         for (var index = 0; index < visible.Count; index += 1)
         {
@@ -118,7 +119,7 @@ public sealed class AdaptiveGrid : Panel
     {
         var visible = Children.Where(child => child.IsVisible).ToList();
         if (visible.Count == 0) return finalSize;
-        var (columns, itemWidth) = Metrics(finalSize.Width);
+        var (columns, itemWidth) = Metrics(finalSize.Width, visible.Count);
         var y = 0.0;
         for (var rowStart = 0; rowStart < visible.Count; rowStart += columns)
         {

@@ -94,7 +94,7 @@ public sealed class PlanPage : UserControl
     {
         var grid = new AdaptiveGrid
         {
-            MinItemWidth = 420,
+            MinItemWidth = 330,
             MaxColumns = 2,
             ColumnSpacing = 14,
             RowSpacing = 14,

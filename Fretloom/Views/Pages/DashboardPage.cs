@@ -100,16 +100,16 @@ public sealed class DashboardPage : UserControl
 
         _root.Children.Add(new SplitLayout
         {
-            SideWidth = 330,
-            Gap = 18,
-            Breakpoint = 940,
+            SideWidth = 310,
+            Gap = 16,
+            Breakpoint = 840,
             Children = { left, right },
         });
     }
 
     private Control BuildMetricsStrip(AppState state, double todaySeconds, double goalProgress, int streak, double weekSeconds, int completedPlan, int totalPlan)
     {
-        var grid = new AdaptiveGrid { MinItemWidth = 175, MaxColumns = 4, ColumnSpacing = 12, RowSpacing = 12 };
+        var grid = new AdaptiveGrid { MinItemWidth = 148, MaxColumns = 4, ColumnSpacing = 12, RowSpacing = 12 };
 
         var todayBar = new LineProgress(goalProgress, goalProgress >= 1 ? Palette.Success : Palette.Amber, Palette.PaperDeep, 4);
         var todayVal = Ui.HStack(4,

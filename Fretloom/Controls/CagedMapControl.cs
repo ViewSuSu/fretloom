@@ -16,7 +16,7 @@ namespace Fretloom.Controls;
 /// </summary>
 public sealed class CagedMapControl : Control, ICustomHitTest
 {
-    public const double MinimumWidth = 660;
+    public const double MinimumWidth = 620;
 
     private const double Gutter = 52;
     private const double PadX = 12;

@@ -14,7 +14,7 @@ public sealed class MainWindow : Window
         Width = 1440;
         Height = 920;
         MinWidth = 380;
-        MinHeight = 680;
+        MinHeight = 560;
         Background = Palette.Brush(Palette.Paper);
         try
         {

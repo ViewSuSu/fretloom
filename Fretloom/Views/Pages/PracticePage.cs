@@ -243,7 +243,7 @@ public sealed class PracticePage : UserControl
         _progressHost.Content = BuildProgressCard();
         aside.Children.Add(_progressHost);
 
-        _root.Children.Add(new SplitLayout { SideWidth = 324, Gap = 16, Breakpoint = 980, Children = { main, aside } });
+        _root.Children.Add(new SplitLayout { SideWidth = 310, Gap = 16, Breakpoint = 860, Children = { main, aside } });
         _buildingPage = false;
     }
 

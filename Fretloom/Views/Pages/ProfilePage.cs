@@ -66,7 +66,7 @@ public sealed class ProfilePage : UserControl
         side.Children.Add(BuildSettingsCard(state));
         side.Children.Add(BuildDataCard());
 
-        var split = new SplitLayout { SideWidth = 330, Gap = 16, Breakpoint = 880 };
+        var split = new SplitLayout { SideWidth = 310, Gap = 16, Breakpoint = 840 };
         split.Children.Add(main);
         split.Children.Add(side);
         _root.Children.Add(split);

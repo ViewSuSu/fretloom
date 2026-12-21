@@ -29,7 +29,7 @@ public sealed class FretboardControl : Control, ICustomHitTest
     private const double BoardPadY = 6;
     private const double RowHeight = 42;
     private const double BottomPad = 14;
-    private const double MinimumBoardWidth = 760;
+    private const double MinimumBoardWidth = 640;
 
     private static readonly double[] StringWidths = [0.85, 1.0, 1.2, 1.45, 1.75, 2.1];
     private static readonly string[] StringColors = ["#CFC8BC", "#C7C0B3", "#BEB6A8", "#B3A99A", "#A69B8B", "#9A8E7D"];
@@ -177,6 +177,7 @@ public sealed class FretboardControl : Control, ICustomHitTest
         }
 
         // 7. Interactive notes
+        var dotScale = Math.Clamp(cellWidth / 40.0, 0.84, 1.0);
         var answered = QuizMode && RevealedPc is not null;
         for (var stringNumber = 1; stringNumber <= 6; stringNumber += 1)
         {
@@ -231,25 +232,29 @@ public sealed class FretboardControl : Control, ICustomHitTest
                     {
                         if (isRoot)
                         {
-                            context.DrawEllipse(Palette.Brush(Palette.Amber), new Pen(Palette.Brush(isOpen ? Palette.Surface : "#1B1917"), 1.4), center, 15.5, 15.5);
+                            var r = 15.5 * dotScale;
+                            context.DrawEllipse(Palette.Brush(Palette.Amber), new Pen(Palette.Brush(isOpen ? Palette.Surface : "#1B1917"), 1.4), center, r, r);
                         }
                         else
                         {
+                            var r = 15.0 * dotScale;
                             var fill = isOpen ? Palette.Surface : "#F4F2EC";
                             var rim = isOpen ? Palette.LineStrong : "#1B1917";
-                            context.DrawEllipse(Palette.Brush(fill), new Pen(Palette.Brush(rim), 1.2), center, 15, 15);
+                            context.DrawEllipse(Palette.Brush(fill), new Pen(Palette.Brush(rim), 1.2), center, r, r);
                         }
                     }
                     else
                     {
+                        var r = 13.0 * dotScale;
                         var fill = isHover ? Draw.Alpha(Palette.Amber, 55) : Palette.Brush(isOpen ? "#EFECE5" : "#332F2B");
                         var rim = isOpen ? Palette.LineStrong : "#524C45";
-                        context.DrawEllipse(fill, new Pen(Palette.Brush(rim), 1), center, 13, 13);
+                        context.DrawEllipse(fill, new Pen(Palette.Brush(rim), 1), center, r, r);
                     }
 
                     if (isHover)
                     {
-                        context.DrawEllipse(null, new Pen(Palette.Brush(isRoot ? Palette.White : Palette.Amber), 1.8), center, 18.2, 18.2);
+                        var hr = 18.2 * dotScale;
+                        context.DrawEllipse(null, new Pen(Palette.Brush(isRoot ? Palette.White : Palette.Amber), 1.8), center, hr, hr);
                     }
 
                     string label;
@@ -270,7 +275,7 @@ public sealed class FretboardControl : Control, ICustomHitTest
                     var textColor = inScale
                         ? (isRoot ? Palette.White : Palette.Ink)
                         : (isOpen ? Palette.Muted : "#A49E94");
-                    var fontSize = label.Length > 2 ? 9.5 : inScale ? 11 : 9.8;
+                    var fontSize = (label.Length > 2 ? 9.5 : inScale ? 11 : 9.8) * Math.Clamp(dotScale + 0.06, 0.9, 1.0);
                     Draw.Centered(context, label, center.X, center.Y, fontSize, Palette.Brush(textColor), AppTheme.Mono, inScale ? FontWeight.Bold : FontWeight.Medium);
                 }
             }

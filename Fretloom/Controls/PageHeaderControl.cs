@@ -52,7 +52,7 @@ public sealed class PageHeaderControl : UserControl
     {
         if (width <= 0 || Math.Abs(width - _lastWidth) < 0.5) return;
         _lastWidth = width;
-        var stacked = width < 780;
+        var stacked = width < 660;
         var titleSize = width < 480 ? 20 : 22;
         _titleBlock.FontSize = titleSize;
         _titleBlock.LineHeight = titleSize * 1.25;

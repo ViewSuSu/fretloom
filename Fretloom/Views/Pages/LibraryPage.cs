@@ -392,7 +392,7 @@ public sealed class LibraryPage : UserControl
     {
         var grid = new AdaptiveGrid
         {
-            MinItemWidth = 340,
+            MinItemWidth = 296,
             MaxColumns = 3,
             ColumnSpacing = 14,
             RowSpacing = 14,

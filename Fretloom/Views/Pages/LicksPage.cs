@@ -26,9 +26,9 @@ public sealed class LicksPage : UserControl
         public required TextBlock Title { get; init; }
     }
 
-    private const double SideWidth = 310;
-    private const double ColumnGap = 18;
-    private const double ColumnBreakpoint = 880;
+    private const double SideWidth = 300;
+    private const double ColumnGap = 16;
+    private const double ColumnBreakpoint = 840;
     private const double PreviewPadding = 18;
     private const double TabScrollTolerance = 8;
 
